@@ -41,6 +41,10 @@ html.night .tag {
   background: var(--n-slate-bg);
 }
 /* components.css */
+html.night .reset-btn {
+  background: var(--n-card);
+}
+/* components.css */
 html.night .mini-badge.prn {
   background: #163041;
 }
@@ -263,10 +267,6 @@ html.night .vflag-tag {
 /* screens.css */
 html.night .vstep {
   background: var(--n-card);
-}
-/* screens.css */
-html.night .drug-scan {
-  background: #162f41;
 }
 /* screens.css */
 html.night .vtp-btn {

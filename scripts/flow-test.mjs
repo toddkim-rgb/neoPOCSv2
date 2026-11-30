@@ -195,7 +195,7 @@ try {
   // 환자 팔찌 → 환자정보 확인 (투약 목록은 흐림) + '투약 바코드 스캔' → 투약 바코드 → 활성화; 고위험약물 → 1차 인증
   await tap('[data-act="scan"]', 'med-wristband');
   await expect('task');
-  if (!(await page.$('.task-drug .drug-scan')) || !(await page.$('.pcard.ok .pcard-ok'))) throw new Error('after the wristband: 환자 확인 + 투약 바코드 스캔 안내');
+  if (!(await page.$('.task-drug .tube-hint')) || !(await page.$('.pcard.ok .pcard-ok'))) throw new Error('after the wristband: 환자 확인 + 투약 바코드 스캔 안내');
   if (await page.$('.task-drug [data-act="status-sheet"], .task-drug .mswipe')) throw new Error('the 투약 list stays inactive until the 투약 바코드');
   if ((await footBtns()) !== '투약 바코드 스캔') throw new Error(`투약 바코드 button: ${await footBtns()}`);
   // 투약 플로우 변경 (2026-11-27): 투약 바코드를 스캔하면 바로 2차 인증으로 넘어가지 않고 약정보가 활성화된 목록을 보여준다
@@ -203,45 +203,20 @@ try {
   await expect('task');
   if (!(await page.$('.task-b'))) throw new Error('the drug scan should activate the 투약 list');
   if (!(await page.$('.med-card.alert'))) throw new Error('고위험약물 should be flagged in the active list (no auto 인증)');
-  if ((await footBtns()) !== '투약 바코드 스캔|투약수행') throw new Error(`active list buttons: ${await footBtns()}`); // 스캔 버튼이 투약수행 옆에 항상 있음
+  if ((await footBtns()) !== '투약 바코드 스캔|2차 인증') throw new Error(`active list buttons: ${await footBtns()}`); // 고위험약물이 있으면 버튼이 '2차 인증'
   await scanWedge('D9999');
   await expectDialog('환자/처방 불일치');
   await tap('.dlg [data-sheet-act="ok"]', 'mismatch-ok');
   await tap('[data-act="prn-info"]', 'prn-popup');
   await expectDialog('PRN 처방');
   await tap('.dlg [data-sheet-act="ok"]', 'prn-ok');
-  // 2차 인증은 투약수행을 누를 때 시작된다 (바코드 스캔 직후가 아님)
+  // '2차 인증' 버튼을 누르면 1차 인증부터 시작된다
   await tap('[data-act="administer"]', 'ham-first');
   await expect('ham');
   await tap('[data-act="hdr-close"]', 'ham-close-first');
   await expect('task');
-  await tap('[data-act="administer"]', 'ham-again'); // 인증 전 투약수행 → 1차 인증 again
-  await expect('ham');
-  await tap('[data-act="next"]', 'ham-incomplete');
-  await expectDialog('');
-  for (let i = 0; i < 5; i++) await page.click(`.ham-check[data-i="${i}"]`), await sleep(120);
-  await tap('[data-act="next"]', 'ham-second-popup');
-  await expectDialog('고위험약물 2차 인증');
-  await scanWedge('NURSE-RFID-77');
-  const second = await page.$eval('.ham-nurse .v', (e) => e.textContent.trim());
-  if (second !== '김수아 간호사 N23240183') throw new Error(`2nd nurse not set by RFID: ${second}`);
-  // 전체 확인: one tap checks all 5, a second tap clears them, a third checks them again
-  await tap('[data-act="check-all"]', 'ham-check-all');
-  if ((await page.$$('.ham-check.on')).length !== 5) throw new Error('전체 확인 should check every item');
-  await tap('[data-act="check-all"]', 'ham-uncheck-all');
-  if ((await page.$$('.ham-check.on')).length !== 0) throw new Error('전체 확인 again should clear them');
-  await tap('[data-act="check-all"]', 'ham-check-all-2');
-  const cnt = await page.$eval('.ham-count', (e) => e.textContent);
-  if (cnt !== '확인 항목 5 / 5') throw new Error(`check count: ${cnt}`);
-  await tap('[data-act="next"]', 'ham-done');
-  const who = await page.$$eval('.ham-who .v', (els) => els.map((e) => e.textContent.trim()).join(' / '));
-  console.log('이중점검:', who);
-  await tap('[data-act="next"]', 'task-after-ham');
-  await expect('task');
-  const pending = await page.$('.sticky-foot.ham-pending');
-  if (pending) throw new Error('투약수행 should be enabled after the double check');
 
-  // sheets on the list
+  // sheets on the list (2차 인증을 마치기 전, 목록이 아직 열려있을 때 편집)
   await tap('.alarm-pill[data-id="o1"]', 'time-sheet');
   await tap('.sheet .opt[data-v="21:00"]', 'time-picked');
   await sleep(300);
@@ -305,7 +280,30 @@ try {
   await tap('[data-act="finish"]', 'back-to-task-2');
   await expect('task');
 
-  await tap('[data-act="administer"]', 'done');
+  // 다시 '2차 인증' 버튼 → 처음부터 (닫았을 때는 아무것도 저장되지 않았으므로 1차 인증부터)
+  await tap('[data-act="administer"]', 'ham-again');
+  await expect('ham');
+  await tap('[data-act="next"]', 'ham-incomplete');
+  await expectDialog('');
+  for (let i = 0; i < 5; i++) await page.click(`.ham-check[data-i="${i}"]`), await sleep(120);
+  await tap('[data-act="next"]', 'ham-second-popup');
+  await expectDialog('고위험약물 2차 인증');
+  await scanWedge('NURSE-RFID-77');
+  const second = await page.$eval('.ham-nurse .v', (e) => e.textContent.trim());
+  if (second !== '김수아 간호사 N23240183') throw new Error(`2nd nurse not set by RFID: ${second}`);
+  // 전체 확인: one tap checks all 5, a second tap clears them, a third checks them again
+  await tap('[data-act="check-all"]', 'ham-check-all');
+  if ((await page.$$('.ham-check.on')).length !== 5) throw new Error('전체 확인 should check every item');
+  await tap('[data-act="check-all"]', 'ham-uncheck-all');
+  if ((await page.$$('.ham-check.on')).length !== 0) throw new Error('전체 확인 again should clear them');
+  await tap('[data-act="check-all"]', 'ham-check-all-2');
+  const cnt = await page.$eval('.ham-count', (e) => e.textContent);
+  if (cnt !== '확인 항목 5 / 5') throw new Error(`check count: ${cnt}`);
+  await tap('[data-act="next"]', 'ham-done');
+  const who = await page.$$eval('.ham-who .v', (els) => els.map((e) => e.textContent.trim()).join(' / '));
+  console.log('이중점검:', who);
+  // 2026-11-30 요청: 2차 인증 완료 → 바로 투약수행 → 완료 화면 (목록으로 돌아가지 않고 한 번에 끝남)
+  await tap('[data-act="next"]', 'done-after-ham');
   await expect('done');
   const exToast = await page.$eval('#toast', (e) => e.textContent);
   if (!exToast.includes('제외한 1건')) throw new Error(`투약수행 should record the exclusion: ${exToast}`);
@@ -332,22 +330,23 @@ try {
   await tap('[data-act="scan-patient"]', 'care3-scan'); // 팔찌 스캔 (기본 김철수) → 업무선택 카드 없이 투약·채혈·수혈이 한 화면에
   await expect('care3');
   if (await page.$('.pcard.locked')) throw new Error('팔찌 스캔 후에도 care3이 잠겨 있음');
-  const btnText = () => page.$eval('[data-care="bld"] [data-act="scan-tube"]', (e) => e.textContent.trim());
-  if ((await btnText()) !== '채혈관 바코드 스캔') throw new Error(`first tube button: ${await btnText()}`);
+  // 업무 3개(투약·채혈·수혈)가 함께 열려 있으면 업무마다 스캔 버튼을 두지 않고 공용 스캔 버튼 하나만 둔다(2026-11-30 요청)
+  if (await page.$('[data-care] [data-act="scan-tube"], [data-care] [data-act="scan-bag"], [data-care] [data-act="scan-drug"]')) {
+    throw new Error('복수 업무: 업무별 스캔 버튼이 없어야 함');
+  }
+  if ((await page.$$('[data-act="care-scan"]')).length !== 1) throw new Error('공용 스캔 버튼은 하나만 있어야 함');
   await scanWedge('B9999');
   await expectDialog('환자/채혈관 불일치');
   await tap('.dlg [data-sheet-act="ok"]', 'bld-mismatch-ok');
-  await tap('[data-care="bld"] [data-act="scan-tube"]', 'bld-tube-1');
-  if ((await btnText()) !== '다른 채혈관 바코드 스캔') throw new Error(`2nd tube button: ${await btnText()}`);
-  await scanWedge('B1001');
+  await scanWedge('B1001'); // 채혈관 바코드: 어느 업무인지(채혈) 스스로 알아보고 채혈 업무로 진행
   const dup = await page.$eval('[data-care="bld"] .badge.count-grad', (e) => e.textContent);
   if (dup !== '채혈관 1/2') throw new Error(`a repeated tube must not count twice: ${dup}`);
-  await tap('[data-care="bld"] [data-act="scan-tube"]', 'bld-tube-2');
-  // 채혈 확인 버튼 옆에 스캔 버튼도 항상 함께 있음 (2026-11-27 요청)
-  const bldFootBtns = () => page.$$eval('[data-care="bld"] .sticky-foot .btn', (els) => els.map((e) => e.textContent).join('|'));
-  if ((await bldFootBtns()) !== '채혈관 스캔|채혈 확인') throw new Error(`confirm buttons: ${await bldFootBtns()}`);
+  await tap('[data-act="care-scan"]', 'care-scan-tube2'); // 공용 스캔 버튼: 아직 남은 채혈관을 기본으로 읽음
   const okCards = await page.$$eval('[data-care="bld"] .wcard.tube.ok', (els) => els.length);
   if (okCards !== 2) throw new Error(`confirmed tubes: ${okCards}`);
+  // 채혈관 확인 완료: 채혈 섹션엔 '채혈 확인' 액션 버튼만 남음(자체 스캔 버튼 없음)
+  const bldFootBtns = await page.$$eval('[data-care="bld"] .sticky-foot .btn', (els) => els.map((e) => e.textContent).join('|'));
+  if (bldFootBtns !== '채혈 확인') throw new Error(`confirm buttons: ${bldFootBtns}`);
   await tap('[data-care="bld"] [data-act="blood-confirm"]', 'bld-done');
   await expect('wdone');
   const doneTitle = await page.$eval('.status-title', (e) => e.textContent);
@@ -356,6 +355,7 @@ try {
   await tap('[data-act="ok"]', 'bld-scan-again');
   await expect('care3');
   if (await page.$('[data-care="bld"]')) throw new Error('채혈하기 should disappear from care3 once done');
+  if (!(await page.$('[data-act="care-scan"]'))) throw new Error('투약·수혈이 남아있으면 공용 스캔 버튼이 계속 있어야 함');
   await tap('[data-act="hdr-back"]', 'bld-leave');
   await tap('.dlg [data-sheet-act="ok"]', 'hub-from-bld');
   await expect('hub');
@@ -742,14 +742,16 @@ try {
   const ktwCard = await page.$eval('.pcard', (e) => e.textContent.replace(/\s+/g, ' '));
   if (!ktwCard.includes('케톤산증') || !ktwCard.includes('033-05-01')) throw new Error(`강태우 card: ${ktwCard}`);
   if (await page.$('.pcard .mini-badge.infection')) throw new Error('강태우 has no infection — no icon');
-  if (!(await page.$('[data-care="med"] .drug-scan'))) throw new Error('강태우: 투약 바코드 스캔 안내 expected');
+  if (!(await page.$('[data-care="med"] .tube-hint'))) throw new Error('강태우: 투약 바코드 스캔 안내 expected');
   await scanWedge('D1001'); // 김철수's 처방: 불일치
   await expectDialog('환자/처방 불일치');
   await tap('.dlg [data-sheet-act="ok"]', 'ktw-mismatch-ok');
-  await tap('[data-care="med"] [data-act="scan-drug"]', 'ktw-drug'); // 염화칼륨 = 고위험약물
+  // 투약·채혈 2개 업무가 함께 열려 있어 업무별 스캔 버튼이 없음(2026-11-30 요청) — 처방 바코드를 직접 스캔
+  if (await page.$('[data-care="med"] [data-act="scan-drug"]')) throw new Error('복수 업무: 투약 섹션에 자체 스캔 버튼이 없어야 함');
+  await scanWedge('D2001'); // 인슐린 처방 스캔 → 묶음처방이라 염화칼륨도 함께 목록이 활성화됨
   await expect('care3'); // 2026-11-27: 바코드 스캔 직후 자동으로 인증을 띄우지 않고 약정보가 먼저 활성화됨
   if (!(await page.$('[data-care="med"] .med-card.alert'))) throw new Error('강태우: 염화칼륨(고위험약물) should be flagged without an auto 인증');
-  await tap('[data-care="med"] [data-act="administer"]', 'ktw-ham-first'); // 투약수행을 누를 때 2차 인증이 시작됨
+  await tap('[data-care="med"] [data-act="administer"]', 'ktw-ham-first'); // 고위험약물이 있으면 버튼이 '2차 인증'
   await expect('ham');
   const ktwHam = await page.$eval('.ham-drug', (e) => e.textContent);
   if (!ktwHam.includes('염화칼륨')) throw new Error(`강태우 고위험약물: ${ktwHam}`);
@@ -761,28 +763,35 @@ try {
   await tap(`.mswipe[data-id="${kcl}"] [data-act="excl"]`, 'ktw-excl');
   await tap('.sheet .opt[data-i="3"]', 'ktw-excl-H');
   await sleep(400);
-  if (await page.$('.sticky-foot.ham-pending')) throw new Error('excluding the 고위험약물 should drop the 이중 인증');
+  const medBtn = () => page.$eval('[data-care="med"] .sticky-foot .btn:last-child', (e) => e.textContent.trim());
+  if ((await medBtn()) !== '투약수행') throw new Error(`excluding the 고위험약물 should drop the 이중 인증 (button back to 투약수행): ${await medBtn()}`);
   const kt = await page.$eval('#toast', (e) => e.textContent);
   if (!kt.includes('이중 인증 없이')) throw new Error(`강태우 exclusion toast: ${kt}`);
   await tap('[data-act="excl-undo"]', 'ktw-undo');
-  if (!(await page.$('.sticky-foot.ham-pending'))) throw new Error('되돌리기 should need the 이중 인증 again');
+  if ((await medBtn()) !== '2차 인증') throw new Error(`되돌리기 should need the 이중 인증 again: ${await medBtn()}`);
   await tap('[data-care="med"] [data-act="administer"]', 'ktw-ham-again');
   await expect('ham');
   await passChecks(5, 'ktw');
-  await expect('care3');
-  await tap('[data-care="med"] [data-act="administer"]', 'ktw-done');
+  // 2026-11-30 요청: 2차 인증 완료 → 바로 투약수행 → 완료 (care3로 돌아가지 않고 한 번에 끝남)
   await expect('done');
   // 통합 업무 중 하나(투약)만 끝났을 뿐: 확인 → 환자허브가 아니라 남은 업무가 이어붙은 care3 화면으로
   await tap('[data-act="ok"]', 'ktw-care3-again');
   await expect('care3');
-  // 투약은 PRN 처방이 남아 있어 완료 후에도 섹션이 계속 보임(기존부터 있던 동작) — 채혈 섹션으로 바로 마무리
+  // 투약은 PRN 처방이 남아 있어 완료 후에도 섹션이 계속 보임(기존부터 있던 동작) — 투약(다시 스캔 대기)·채혈 2개가
+  // 함께 남아 있으니 공용 스캔 버튼 하나로 채혈관을 읽고(임박순으로 채혈이 먼저), 채혈 섹션으로 바로 마무리
   if (!(await page.$('[data-care="bld"]'))) throw new Error('강태우: 채혈 섹션이 이어붙어 있어야 함');
-  await tap('[data-care="bld"] [data-act="scan-tube"]', 'ktw-bld-tube');
+  if (await page.$('[data-care="bld"] [data-act="scan-tube"], [data-care="med"] [data-act="scan-drug"]')) {
+    throw new Error('복수 업무: 업무별 스캔 버튼이 없어야 함');
+  }
+  await tap('[data-act="care-scan"]', 'ktw-bld-tube');
   await tap('[data-care="bld"] [data-act="blood-confirm"]', 'ktw-bld-done');
   await expect('wdone');
   await tap('[data-act="ok"]', 'ktw-bld-ok');
   await expect('care3');
   if (await page.$('[data-care="bld"]')) throw new Error('강태우 채혈 should disappear from care3 once done');
+  // 업무가 투약 하나만 남으면 공용 스캔 버튼은 사라지고 그 업무의 스캔 버튼이 다시 보임
+  if (!(await page.$('[data-care="med"] [data-act="scan-drug"]'))) throw new Error('업무가 하나만 남으면 그 업무의 스캔 버튼이 다시 보여야 함');
+  if (await page.$('[data-act="care-scan"]')) throw new Error('업무가 하나뿐이면 공용 스캔 버튼이 없어야 함');
   await leaveToHub('ktw-leave');
 
   // 업무 메뉴로 시작한 투약 → 바코드 스캔 화면; another wristband there switches the patient (덮어쓰기)
@@ -852,11 +861,15 @@ try {
   await expectTitle('문가은(21033456)');
   if (await page.$('.pcard.locked')) throw new Error('문가은: the wristband should activate care3');
   if (!(await page.$('[data-care="bld"]'))) throw new Error('문가은: 채혈 섹션이 바로 열려야 함');
+  // 투약(미완료 오더 있음)·채혈 2개 업무가 함께 열려 있어 업무별 스캔 버튼이 없음(2026-11-30 요청)
+  if (await page.$('[data-care="bld"] [data-act="scan-tube"], [data-care="med"] [data-act="scan-drug"]')) {
+    throw new Error('복수 업무: 업무별 스캔 버튼이 없어야 함');
+  }
   await scanWedge('B1001'); // 김철수's 채혈관
   await expectDialog('환자/채혈관 불일치');
   await tap('.dlg [data-sheet-act="ok"]', 'mge-mismatch-ok');
-  await tap('[data-care="bld"] [data-act="scan-tube"]', 'mge-tube-1');
-  await tap('[data-care="bld"] [data-act="scan-tube"]', 'mge-tube-2');
+  await tap('[data-act="care-scan"]', 'mge-tube-1'); // 공용 스캔 버튼: 채혈이 임박순으로 먼저라 채혈관을 읽음
+  await tap('[data-act="care-scan"]', 'mge-tube-2');
   await tap('[data-care="bld"] [data-act="blood-confirm"]', 'mge-bld-done');
   await tap('[data-act="ok"]', 'mge-care3-after-bld');
   await expect('care3'); // 투약은 PRN 처방이 남아 있어 그대로 이어붙어 있음
@@ -957,7 +970,7 @@ try {
   // 스캔 화면에서 이미 읽은 팔찌이므로 care3도, 그 안의 투약 목록도 잠금 없이 바로 열림
   if (await page.$('.pcard.locked')) throw new Error('스캔: care3 should open unlocked (wristband already scanned)');
   await expectTitle('문가은(21033456)');
-  if (!(await page.$('[data-care="med"] .drug-scan'))) throw new Error('스캔 → 투약: the wristband should ask for the 투약 바코드');
+  if (!(await page.$('[data-care="med"] .tube-hint'))) throw new Error('스캔 → 투약: the wristband should ask for the 투약 바코드');
   await leaveToHub('qscan-leave');
   await plus('ai-scan', 'qscan-2');
   await scanWedge('D6001');

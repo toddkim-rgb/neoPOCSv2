@@ -146,7 +146,7 @@ export function medGroups(orders) {
   return groups;
 }
 
-export function medList({ interactive = false, title = '약물 투약하기', chips = true, orders = state.orders } = {}) {
+export function medList({ interactive = false, title = '약물 투약하기', chips = true, orders = state.orders, hint = '' } = {}) {
   const groupsOf = (list) =>
     medGroups(list)
       .map(
@@ -177,6 +177,7 @@ export function medList({ interactive = false, title = '약물 투약하기', ch
         <span class="l"><span class="medlist-title gtext">${esc(title)}</span>${chipHtml}</span>
         ${badge(`총 ${active.length}건`, 'count-grad')}
       </div>
+      ${hint}
       <div class="meds">${groups}</div>
       ${exclHtml}
     </div>`;

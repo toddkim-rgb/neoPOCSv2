@@ -183,7 +183,11 @@ export const MENU_GROUPS = [
 export const MENU_ITEM = Object.fromEntries(
   MENU_GROUPS.flatMap((g) => g.items.map((i) => [i.key, { ...i, group: g.key, groupLabel: g.label, color: g.color }])),
 );
-export const DEFAULT_QUICK = ['med', 'bld', 'vital', 'mother']; // 퀵메뉴 기본값 (최대 4건)
+// 투약/채혈/수혈 통합 (2026-11-27 요청): MENU_GROUPS.perform.items 자체엔 넣지 않는다 — 그 배열은 메뉴별 알림 설정에서
+// 그대로 셋을 쓰고 있어서(투약/채혈/수혈 오더 경과 알림이 하나로 묶인 행), 여기 넣으면 중복 행이 생긴다. 퀵메뉴·
+// 전체 메뉴 목록처럼 '하나로 보여줄 곳'에서만 이 항목으로 med/bld/trf를 대신 쓴다(nav.js의 navItems() 참고).
+MENU_ITEM.care3 = { key: 'care3', label: '투약/채혈/수혈', short: '투/채/수', icon: 'sc-pill', go: 'care3', group: 'perform', groupLabel: '수행관리', color: MENU_GROUPS[0].color };
+export const DEFAULT_QUICK = ['care3', 'vital', 'care', 'mother']; // 퀵메뉴 기본값 (최대 4건, 2026-11-30 요청: 투약·채혈·수혈 통합 + 활력징후·간호처치·산모아기확인 순)
 
 export const ROOMS = ['항암주사실', '일반주사실', '일반주사실2', '소아주사실', '임상1주사실', '임상2주사실', '면역(성인)', '면역(소아)'];
 export const DEPT = '내분비내과';

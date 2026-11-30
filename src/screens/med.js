@@ -111,11 +111,8 @@ export function administerMed() {
     if (!excl) return toast('투약할 처방이 없습니다.');
     return recordExclusionsOnly(excl);
   }
-  // 2차 인증 미완료 시 → 고위험약물 인증 다시 활성화
-  if (hamPending()) {
-    toast('고위험약물 이중 인증을 먼저 완료해 주세요.');
-    return startCheck('med');
-  }
+  // 고위험약물 2차 인증 미완료 시 → 인증 화면으로 (버튼이 이미 '2차 인증'으로 안내하므로 토스트 없이 바로 진행)
+  if (hamPending()) return startCheck('med');
   commitAdministration();
   go('done');
   if (excl) toast(`제외한 ${excl}건은 미투약 사유로 기록되었습니다.`);
@@ -126,20 +123,21 @@ export function administerMed() {
  * 통합, 2026-11-27 요청)가 함께 쓴다. care3는 환자 팔찌만 확인되면(`state.scan.patient`) 이 함수를 그대로 끼워 넣고,
  * 약봉투 스캔 여부(`state.scan.drug`)에 따라 안내 카드 또는 활성 목록이 나온다 — 투약만 아직 한 단계(약봉투 스캔)가
  * 남아 있어, care3에서도 다른 업무(채혈·수혈)처럼 바로 활성화되지 않는다.
+ * `hideScan`(care3에 투약/채혈/수혈이 2개 이상 함께 열렸을 때, 2026-11-30 요청): 업무마다 스캔 버튼을 두지 않고
+ * 공용 스캔 버튼 하나만 쓰므로, 이 스캔 버튼은 빼고 수행 가능한 액션 버튼만 남긴다.
+ * 약봉투 스캔 안내는 채혈·수혈과 같은 모양으로 '약물 투약하기' 카드 안에 한 줄짜리 'tube-hint'로 넣는다
+ * (2026-11-30 요청: 전엔 카드 밖에 아이콘이 있는 큰 안내 카드를 따로 뒀음).
  */
-export function medBody() {
+export function medBody({ hideScan = false } = {}) {
   if (!state.scan.drug) {
     return `
-      <div class="drug-scan">
-        <img src="${asset3d('scan')}" alt="">
-        <div><p class="drug-scan-t gtext">투약 바코드 스캔</p><p class="drug-scan-d">투약할 약의 바코드를 PDA 레이저로 스캔하세요.<br>스캔하면 투약 목록이 활성화됩니다.</p></div>
-      </div>
-      ${medList()}
-      <div class="sticky-foot">${button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' })}</div>`;
+      ${medList({ hint: `<p class="tube-hint">${icon.error}<span>투약 바코드를 스캔해 주세요.</span></p>` })}
+      ${hideScan ? '' : `<div class="sticky-foot">${button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' })}</div>`}`;
   }
+  const administerBtn = button(hamPending() ? '2차 인증' : '투약수행', 'administer', { cta: true });
   return `
     ${medList({ interactive: true })}
-    <div class="sticky-foot two-btns${hamPending() ? ' ham-pending' : ''}">${button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' })}${button('투약수행', 'administer', { cta: true })}</div>`;
+    <div class="sticky-foot${hideScan ? '' : ' two-btns'}">${hideScan ? '' : button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' })}${administerBtn}</div>`;
 }
 
 /* ---------------- popups ---------------- */
@@ -614,12 +612,13 @@ register('ham', {
       const ham = c.get();
       if (step === 'done') {
         ham.done = true;
-        // 수혈: 이중 확인 완료 → 수혈 시작 기록 → '수혈 시작' 완료 화면, 투약: back to the list
+        // 수혈: 이중 확인 완료 → 수혈 시작 기록 → '수혈 시작' 완료 화면
         if (kind === 'trf') {
           state.work.trf.checked[ham.oid || trfBag().o.id] = true; // its later bags: 혈액번호 only
           return startBag();
         }
-        return backTo(c.back());
+        // 투약: 2차 인증 완료 → 바로 투약수행 → 완료 화면 (2026-11-30 요청)
+        return administerMed();
       }
       const checks = step === 'first' ? ham.checks1 : ham.checks2;
       if (!checks.every(Boolean)) return nudgeChecks();

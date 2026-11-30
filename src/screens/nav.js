@@ -23,9 +23,9 @@ function nightSection() {
       <div class="set-card set-row solo night-row"><span class="night-now-l">${icon.moon}<span>야간모드</span></span>${toggle(on, 'night-toggle', '')}</div>
       <p class="set-note">켜면 화면이 어두워지고, 알림·조작음 대신 진동으로 알립니다.</p>`;
 }
-// 투약/채혈/수혈 통합 (2026-11-27 요청): 전체 메뉴 목록에서만 보이는 교체 — MENU_GROUPS 자체(메뉴별 알림 설정 · 퀵메뉴 설정에 쓰임)는 그대로 둔다.
-const CARE3_ITEM = { key: 'care3', label: '투약/채혈/수혈' };
-const navItems = (g) => (g.key === 'perform' ? [CARE3_ITEM, ...g.items.filter((m) => !['med', 'bld', 'trf'].includes(m.key))] : g.items);
+// 투약/채혈/수혈 통합 (2026-11-27 요청): 전체 메뉴 목록 · 퀵메뉴 슬롯 선택에서만 보이는 교체 — MENU_GROUPS 자체
+// (메뉴별 알림 설정에 쓰임)는 그대로 둔다. 2026-11-30 요청: 퀵메뉴 슬롯 선택(openSlotSheet)도 같이 교체한다.
+const navItems = (g) => (g.key === 'perform' ? [MENU_ITEM.care3, ...g.items.filter((m) => !['med', 'bld', 'trf'].includes(m.key))] : g.items);
 
 const urgentCount = () => urgentGroups().length; // 투약/채혈/수혈 통합 카드는 한 건으로 셈
 const memoPending = () => Object.values(state.pt).reduce((n, s) => n + s.memos.filter((m) => !m.reviewed).length, 0);
@@ -180,7 +180,7 @@ function openSlotSheet(i, group = null) {
     );
   }
   const g = MENU_GROUPS.find((x) => x.key === group);
-  openSheet(`${head}<div class="sheet-list slot-list">${g.items.map((m) => opt(cur?.key === m.key, 'pick', m.key, m.label)).join('')}</div>`, {
+  openSheet(`${head}<div class="sheet-list slot-list">${navItems(g).map((m) => opt(cur?.key === m.key, 'pick', m.key, m.label)).join('')}</div>`, {
     pick: (t) => {
       const q = state.settings.quick;
       const k = t.dataset.v;
