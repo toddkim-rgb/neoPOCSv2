@@ -250,8 +250,7 @@ function bloodTask() {
     // a chosen patient: 환자정보 비활성 and the 채혈관 dim until the wristband is scanned
     return `${header({ title: KINDS.bld.title, left: 'back', right: 'menu' })}${resetBar()}
       <div class="screen-body scroll task-w task-lock">
-        <div class="task-top">${aiButton()}${patientCard({ prn, locked: true })}</div>
-        ${lockHint('이어서 채혈관 바코드를 스캔합니다.')}
+        <div class="task-top">${aiButton()}${lockHint('이어서 채혈관 바코드를 스캔합니다.')}${patientCard({ prn, locked: true })}</div>
         ${bldList(false)}
         ${scanPatientButton()}
       </div>`;
@@ -452,8 +451,7 @@ register('wtask', {
     if (!patient && !drug) {
       return `${hdr}${resetBar()}
         <div class="screen-body scroll task-w task-lock">
-          <div class="task-top">${aiButton()}${patientCard({ prn, locked: true })}</div>
-          ${lockHint('이어서 혈액백의 혈액번호와 혈액제제 바코드를 스캔합니다.')}
+          <div class="task-top">${aiButton()}${lockHint('이어서 혈액백의 혈액번호와 혈액제제 바코드를 스캔합니다.')}${patientCard({ prn, locked: true })}</div>
           ${trfList(false)}
           ${scanPatientButton()}
         </div>`;
@@ -750,8 +748,7 @@ register('vital', {
     return `
       ${header({ title: KINDS.vital.title, left: 'back', right: 'menu' })}
       <div class="screen-body scroll task-w vital-body${locked ? ' task-lock' : ''}">
-        <div class="task-top">${aiButton()}${patientCard({ prn: state.orders.some((o) => o.prn), locked, confirmed: !locked })}</div>
-        ${locked ? lockHint('이어서 활력징후를 입력합니다.') : ''}
+        <div class="task-top">${aiButton()}${locked ? lockHint('이어서 활력징후를 입력합니다.') : ''}${patientCard({ prn: state.orders.some((o) => o.prn), locked, confirmed: !locked })}</div>
         <section class="vcard">
           <div class="vcard-head">
             <span class="l"><span class="vcard-title">활력징후</span>${voiceButton()}${photoButton()}</span>
@@ -1032,8 +1029,7 @@ register('care3', {
       const body = kinds.map((k) => CARE_PREVIEW[k]()).join('');
       return `${hdr}${resetBar()}
         <div class="screen-body scroll task-w task-lock">
-          <div class="task-top">${aiButton()}${patientCard({ prn, locked: true })}</div>
-          ${lockHint('이어서 투약·채혈·수혈 오더를 확인합니다.')}
+          <div class="task-top">${aiButton()}${lockHint('이어서 투약·채혈·수혈 오더를 확인합니다.')}${patientCard({ prn, locked: true })}</div>
           ${body}
           ${scanPatientButton()}
         </div>`;

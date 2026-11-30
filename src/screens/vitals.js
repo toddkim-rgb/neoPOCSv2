@@ -79,12 +79,13 @@ const TARGETS = {
   blur: ['흐린 모니터', '흐린 모니터 (빛 반사 · 흔들림)'],
   pump: ['주입 펌프', '주입 펌프 (수액 100 mL/h)'],
   wound: ['환부', '환부 (욕창)'],
-  doc: ['서류', '서류 (동의서)'],
+  doc: ['서류', '서류 (손글씨 간호기록 메모)'],
   none: ['다른 곳', '다른 곳 (알아볼 대상 없음)'],
 };
 const ART = ['pump', 'wound', 'doc']; // subjects drawn as pictures (photo.js artSvg) instead of the bedside scene
 // where the subject sits in its 360×480 picture (the focus frame locks onto it)
-const ART_BOX = { pump: [31, 159, 240, 173], wound: [88, 158, 193, 158], doc: [58, 48, 244, 336] };
+// 서류(doc): 손글씨 메모 사진(photo.js DOC)이 프레임 전체를 채우므로 거의 전체 영역을 포커스 박스로 씀.
+const ART_BOX = { pump: [31, 159, 240, 173], wound: [88, 158, 193, 158], doc: [14, 10, 332, 460] };
 
 /**
  * AI 커맨드바 + → 사진 촬영: the camera opens at once; the patient is scanned later, when the record is saved/sent.
@@ -379,7 +380,7 @@ const GALLERY = [
   ]],
   ['어제', [
     { k: 'ok', c: [700, 345], z: 380, t: 'warm' },
-    { k: 'doc', art: 'doc' }, // 동의서
+    { k: 'doc', art: 'doc' }, // 손글씨 메모
     { k: 'doc', doc: 'list' }, // 검사 결과 화면 캡처
     { k: 'nomonitor', c: [450, 880], z: 640 },
     { k: 'nomonitor', c: [130, 130], z: 260 }, // 천장 조명

@@ -17,6 +17,7 @@ import { backToCamera, switchPurpose, patientKnown, withPatient } from './vitals
 import pumpUrl from '../assets/img/pump-photo.jpg';
 import woundUrl from '../assets/img/wound-photo.jpg';
 import woundPrevUrl from '../assets/img/wound-prev.jpg';
+import noteUrl from '../assets/img/note-photo.jpg';
 
 /* ---------------- demo pictures (what the browser's camera "sees") ----------------
    360×480 pictures. Their backgrounds run far past the frame: the camera view (overflow visible) shows the subject
@@ -34,19 +35,9 @@ const photoArt = (url, label) => `${svgOpen(label)}
 const PUMP = photoArt(pumpUrl, '주입 펌프');
 const WOUND = photoArt(woundUrl, '환부');
 const WOUND_PREV = photoArt(woundPrevUrl, '환부 (이전 사진)');
-
-// a consent form on a desk
-const DOC = `${svgOpen('서류')}
-  <rect x="-1500" y="-1500" width="3360" height="3480" fill="#8a6f55"/>
-  <g transform="rotate(-3 180 220)">
-    <rect x="66" y="56" width="228" height="320" fill="#fbfaf5" stroke="#d8d4c6"/>
-    <text x="180" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#2f3440">수술 · 시술 동의서</text>
-    ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect x="90" y="${122 + i * 22}" width="${i % 3 === 2 ? 120 : 180}" height="6" rx="3" fill="#d7dbe2"/>`).join('')}
-    <path d="M100 330c14-18 22 8 34-6s18-12 26 4 14-6 22-2" stroke="#2a3f7a" stroke-width="2" fill="none"/>
-    <circle cx="250" cy="328" r="17" fill="none" stroke="#d0453b" stroke-width="2.5"/>
-    <text x="250" y="333" text-anchor="middle" font-size="14" font-weight="700" fill="#d0453b">인</text>
-  </g>
-</svg>`;
+// 손글씨 간호기록 메모 (2026-11-30 요청): 인수인계 메모를 촬영한 사진. 용도별 기록 중 '기타'(vother)가 OCR로
+// 인식해 미리보기 → EMR 전송 · 디바이스 저장을 고르는 흐름으로 이어짐.
+const DOC = photoArt(noteUrl, '손글씨 메모');
 
 /** Demo picture of `kind`: pump · wound · wound-prev · doc. */
 export function artSvg(kind) {
@@ -392,27 +383,46 @@ function otherForm() {
   return v.other;
 }
 
+// 손글씨 간호기록 메모(서류, 2026-11-30 요청): 사진 그대로 보여주고 메모만 남긴 뒤 '미리보기'로 넘어가,
+// 거기서 환자 팔찌를 스캔해 EMR(간호기록)로 보내거나, 환자와 연결하지 않고 이 기기에만 저장할지 고른다.
+// 태그 선택 없이 사진 + 메모만 쓰므로, 아래 TAGS는 doc이 아닌 다른 '기타' 사진(라벨·식사량 등)에만 쓰인다.
 register('vother', {
   bg: 'screen',
   render: () => {
     const v = current('other');
     const f = otherForm();
+    const isDoc = v.shows === 'doc';
+    if (isDoc && v.docPreview) {
+      return `
+        ${header({ title: '사진 첨부', left: 'back', right: 'close' })}
+        <div class="screen-body scroll ocr-review ph-review">
+          <h2 class="vr-title ask gtext">이 내용으로 저장합니다.<br>저장 방법을 선택해 주세요.</h2>
+          ${mediaCard(v)}
+          <section class="ocr-card">
+            <div class="ocr-card-head"><span class="ocr-card-title gtext">메모</span></div>
+            <p class="ph-preview-memo">${f.memo ? esc(f.memo) : '<span class="ph-empty-memo">메모 없음</span>'}</p>
+          </section>
+        </div>
+        <div class="screen-foot two-btns">
+          <button class="btn line" data-act="doc-device">디바이스에 저장</button>
+          ${button('환자 팔찌 스캔', 'doc-emr', { cta: true })}
+        </div>`;
+    }
     return `
       ${header({ title: '사진 첨부', left: 'back', right: 'close' })}
       <div class="screen-body scroll ocr-review ph-review">
         ${patientKnown() ? patientLine() : ''}
-        <h2 class="vr-title ask gtext">${v.shows === 'doc' ? '서류를 촬영하신 것 같습니다.<br>간호기록에 첨부할까요?' : '사진을 간호기록에<br>첨부합니다.'}</h2>
-        ${mediaCard(v)}
+        <h2 class="vr-title ask gtext">${isDoc ? '손글씨 메모가 인식되었습니다.<br>미리보기를 확인해 주세요.' : '사진을 간호기록에<br>첨부합니다.'}</h2>
+        ${mediaCard(v, isDoc ? badge('문서 인식됨', 'count-grad') : '')}
         <section class="ocr-card ph-form">
-          <p class="ph-k" data-f="tags">태그 <em>1개 이상</em></p>
-          ${chips(TAGS, f.tags, 'o-tag', true)}
+          ${isDoc ? '' : `<p class="ph-k" data-f="tags">태그 <em>1개 이상</em></p>${chips(TAGS, f.tags, 'o-tag', true)}`}
           <p class="ph-k">메모</p>
           <textarea class="ph-memo" rows="2" placeholder="무엇을 왜 찍었는지 적어 주세요">${esc(f.memo)}</textarea>
         </section>
       </div>
       <div class="screen-foot two-btns">
         <button class="btn line" data-act="retake">${v.attach ? '다른 사진 선택' : '다시 촬영'}</button>
-        ${button('첨부', 'other-save', { cta: true })}
+        ${isDoc ? button('미리보기', 'doc-preview', { cta: true }) : button('첨부', 'other-save', { cta: true })}
       </div>`;
   },
   mount(el) {
@@ -420,6 +430,15 @@ register('vother', {
   },
   actions: {
     ...reviewActions('other'),
+    // 미리보기에서는 뒤로가기가 촬영 화면이 아니라 수정(메모) 화면으로 돌아간다
+    'hdr-back': () => {
+      const v = state.vphoto;
+      if (v?.shows === 'doc' && v.docPreview) {
+        v.docPreview = false;
+        return rerender();
+      }
+      return backToCamera();
+    },
     'o-tag': (t) => {
       const f = otherForm();
       const x = t.dataset.v;
@@ -434,8 +453,42 @@ register('vother', {
       }
       withPatient('사진을 첨부할 환자의\n팔찌 바코드를 스캔하세요.', () => save({ kind: 'other', title: f.tags.join(' · '), detail: f.memo, tags: [...f.tags] }));
     },
+    'doc-preview': () => {
+      state.vphoto.docPreview = true;
+      rerender();
+    },
+    'doc-device': () => replace('vdocsaved', {}, 'fade'),
+    'doc-emr': () => {
+      const f = otherForm();
+      withPatient('손글씨 메모를 EMR로 전송할 환자의\n팔찌 바코드를 스캔하세요.', () =>
+        save({ kind: 'other', title: '손글씨 간호기록 메모', detail: f.memo, tags: ['서류·동의서'] }),
+      );
+    },
   },
-  onBack: () => (backToCamera(), true),
+  onBack: () => {
+    const v = state.vphoto;
+    if (v?.shows === 'doc' && v.docPreview) {
+      v.docPreview = false;
+      rerender();
+      return true;
+    }
+    backToCamera();
+    return true;
+  },
+});
+
+/** 서류(손글씨 메모) 미리보기 → '디바이스에 저장': 환자와 연결하지 않고(팔찌 스캔 없이) 이 기기에만 남는다. */
+register('vdocsaved', {
+  bg: 'screen',
+  render: () => `
+    ${header({ title: '사진 첨부' })}
+    <div class="screen-body center-status">
+      <span class="spacer" style="flex-grow: 206"></span>
+      ${statusBlock({ img: 'check-blue', title: '기기에 저장 완료', desc: '사진과 메모가 이 기기에만 저장되었습니다.\n환자 간호기록(EMR)에는 남지 않습니다.' })}
+      <span class="spacer" style="flex-grow: 261"></span>
+    </div>
+    <div class="screen-foot">${button('확인', 'finish')}</div>`,
+  actions: { finish: () => pop() },
 });
 
 /* ---------------- 저장 완료 ---------------- */

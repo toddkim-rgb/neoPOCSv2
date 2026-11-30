@@ -1142,6 +1142,55 @@ try {
   await tap('[data-act="hdr-back"]', 'photo-detail-back');
   await expect('hub');
 
+  // ---------- 서류(손글씨 간호기록 메모): 촬영 → 미리보기 → 디바이스 저장 / EMR 전송 (2026-11-30 요청) ----------
+  // 기타 모드는 자동 감지가 없어(DETECTS.other=[]) 기본 대상(서류)을 그대로 촬영하면 바로 vother로 감 — 길게 눌러
+  // 시연 대상을 '서류'로 고르고 촬영한다.
+  await photoPick('other', 'doc-camera');
+  await expect('vcam');
+  await longPress('[data-act="shoot"]');
+  await tap('[data-sheet-act="target"][data-k="doc"]', 'doc-shoot');
+  await waitFor(() => document.querySelector('.scr-vother'), 'doc record', 4000);
+  if (await page.$('.sort-chip')) throw new Error('서류(손글씨 메모)는 태그 선택 없이 사진 + 메모만 써야 함');
+  const docBadge = await page.$eval('.ocr-card .badge', (e) => e.textContent);
+  if (docBadge !== '문서 인식됨') throw new Error(`서류 인식 배지: ${docBadge}`);
+  const docTitle = await page.$eval('.vr-title', (e) => e.textContent);
+  if (!docTitle.includes('손글씨 메모')) throw new Error(`서류 안내 문구: ${docTitle}`);
+  await page.type('.ph-memo', '인수인계 메모 사진, 특이사항 확인 요망');
+  await tap('[data-act="doc-preview"]', 'doc-preview');
+  await expect('vother'); // 같은 화면, 미리보기 모드로 전환
+  if (!(await page.$('[data-act="doc-device"]')) || !(await page.$('[data-act="doc-emr"]'))) throw new Error('미리보기: 디바이스 저장 · EMR 전송 버튼이 있어야 함');
+  const previewMemo = await page.$eval('.ph-preview-memo', (e) => e.textContent);
+  if (!previewMemo.includes('특이사항 확인 요망')) throw new Error(`미리보기 메모: ${previewMemo}`);
+  // 뒤로가기는 촬영 화면이 아니라 메모 수정 화면으로 돌아감
+  await tap('[data-act="hdr-back"]', 'doc-preview-back');
+  if (!(await page.$('.ph-memo'))) throw new Error('뒤로가기는 메모 수정 화면으로 돌아가야 함');
+  await tap('[data-act="doc-preview"]', 'doc-preview-again');
+  // 디바이스에 저장: 환자와 연결하지 않음 (팔찌 스캔 없음)
+  await tap('[data-act="doc-device"]', 'doc-device');
+  await expect('vdocsaved');
+  if (await page.$('.pline')) throw new Error('디바이스 저장은 환자와 연결되지 않아야 함');
+  await tap('[data-act="finish"]', 'doc-device-finish');
+  await expect('hub');
+
+  // 같은 사진을 한 번 더: 이번엔 EMR 전송 (팔찌 스캔 → 간호기록에 첨부)
+  await photoPick('other', 'doc-camera-2');
+  await expect('vcam');
+  await longPress('[data-act="shoot"]');
+  await tap('[data-sheet-act="target"][data-k="doc"]', 'doc-shoot-2');
+  await waitFor(() => document.querySelector('.scr-vother'), 'doc record 2', 4000);
+  await tap('[data-act="doc-preview"]', 'doc-preview-2');
+  await tap('[data-act="doc-emr"]', 'doc-emr');
+  await expectDialog('환자 팔찌 스캔');
+  await scanWedge('P20812233'); // 정민호
+  await expect('vsaved');
+  await expectTitle('정민호(20812233)');
+  await tap('[data-act="to-detail"]', 'doc-emr-detail');
+  await expect('detail');
+  const docRow = await page.$eval('.photo-records .ph-row', (e) => e.textContent);
+  if (!docRow.includes('손글씨 간호기록 메모')) throw new Error(`서류 EMR 전송 사진 기록: ${docRow}`);
+  await tap('[data-act="hdr-back"]', 'doc-detail-back');
+  await expect('hub');
+
   // 사진 → 갤러리 · 환부: 부위 · 유형 · 크기(직접 입력, 자 추정 없음) 기록(환자 미확인) → '저장' 클릭 시 팔찌(김철수) 스캔 →
   // 이전 사진(09/15)과 비교를 보여주고 한 번 더 '저장'
   await photoPick('gallery', 'wound-attach');
