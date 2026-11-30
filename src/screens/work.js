@@ -18,7 +18,7 @@
 // patient (another patient's label is 불일치), and a patient without that order gets '수행할 오더 없음'.
 import { register, go, replace, backTo, rerender } from '../router.js';
 import {
-  header, button, aiButton, statusBlock, patientCard, patientLine, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar, medList,
+  header, button, aiButton, aiBarButton, statusBlock, patientCard, patientLine, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar, medList,
 } from '../ui.js';
 import { icon } from '../icons.js';
 import { patientTitle, PATIENT, NURSE, DEMO_DATE, VITAL_STEP, bloodType } from '../data.js';
@@ -257,7 +257,7 @@ function bloodTask() {
   }
   return `${header({ title: KINDS.bld.title, left: 'back', right: 'menu' })}${resetBar()}
     <div class="screen-body scroll task-w">
-      <div class="task-top">${aiButton()}${patientCard({ prn, confirmed: true })}</div>
+      <div class="task-top">${aiBarButton()}${patientCard({ prn, confirmed: true })}</div>
       ${bldList(true)}
       ${bldFoot()}
     </div>`;
@@ -468,7 +468,7 @@ register('wtask', {
     // wristband scanned: the patient's 수혈 오더 straight away; each bag is confirmed by its two barcodes
     return `${hdr}${resetBar()}
       <div class="screen-body scroll task-w">
-        <div class="task-top">${aiButton()}${patientCard({ prn, confirmed: true })}</div>
+        <div class="task-top">${aiBarButton()}${patientCard({ prn, confirmed: true })}</div>
         ${trfList(true)}
         ${trfFoot()}
       </div>`;
@@ -548,6 +548,13 @@ export function fillVital(vals) {
 }
 const photoButton = () =>
   `<button class="vvoice-btn vphoto-btn" data-act="vphoto" aria-label="모니터 사진으로 활력징후 입력">${icon.camera}<span>사진 입력</span></button>`;
+/** 활력징후 AI 커맨드바 아래 바로가기 3종 (2026-11-30 Figma neo-vital-task-01 활성화): 음성간호메모 · 환자모니터(사진 입력) · 스캔하기. */
+const vitalQuickChips = () => `
+  <div class="vai-quick">
+    <button type="button" class="vai-chip" data-act="voice">음성간호메모</button>
+    <button type="button" class="vai-chip" data-act="vphoto">환자모니터</button>
+    <button type="button" class="vai-chip" data-act="ai-scan">스캔하기</button>
+  </div>`;
 export const prevLine = (k) => {
   const p = prevVital(k);
   return p ? `<span class="vt-prev">이전 <b class="${p.flag || ''}">${esc(p.v)}</b> · ${p.time}</span>` : '';
@@ -614,56 +621,53 @@ function refreshCell(k) {
   tag.textContent = label;
 }
 
-/* 측정 시간 변경: 시 · 분 −/+ (1분 단위, 길게 누르면 빠르게) · 지금 */
+/* 측정 시간 변경: 가운데 다이얼로그, 10분 단위 −/+ (길게 누르면 빠르게) · '실시간' 배지로 지금 시각 적용 (2026-11-30 Figma neo-vital-time-01 반영) */
 const pad2 = (n) => String(n).padStart(2, '0');
+const VTIME_STEP = 10;
 function openVitalTime() {
   const v = state.work.vital;
-  let [h, m] = v.time.split(':').map(Number);
-  const col = (unit, label) => `
-    <div class="vtp-col">
-      <button class="vtp-btn" data-sheet-act="${unit}" data-d="1" aria-label="${label} 늘리기">${icon.arrowUp}</button>
-      <b class="vtp-v" data-v="${unit}">00</b>
-      <button class="vtp-btn" data-sheet-act="${unit}" data-d="-1" aria-label="${label} 줄이기">${icon.arrowDown}</button>
-      <span class="vtp-l">${label}</span>
-    </div>`;
-  openSheet(
-    `<div class="sheet-head"><p class="sheet-title">측정 시간 변경</p><button class="chip on" data-sheet-act="now"><span>지금</span></button></div>
-     <p class="sheet-hint">${DEMO_DATE} · 시와 분을 조절해 주세요. 길게 누르면 빠르게 바뀝니다.</p>
-     <div class="vtime-pick">${col('h', '시')}<span class="vtp-colon">:</span>${col('m', '분')}</div>
-     <div class="sheet-btns">
-       <button class="btn line" data-sheet-act="cancel">취소</button>
-       <button class="btn" data-sheet-act="ok">확인</button>
-     </div>`,
+  let total = (([h, m]) => h * 60 + m)(v.time.split(':').map(Number));
+  const fmt = () => `${pad2(Math.floor(total / 60) % 24)}:${pad2(total % 60)}`;
+  openDialog(
     {
-      h: (t) => !t.dataset.held && step(Number(t.dataset.d) * 60),
-      m: (t) => !t.dataset.held && step(Number(t.dataset.d)),
+      title: '측정 시간 변경',
+      tone: 'info',
+      cls: 'vtime',
+      body: `
+        <p class="vtime-tag"><button type="button" class="chip on" data-sheet-act="now"><span>실시간</span></button></p>
+        <p class="dlg-desc">측정 시간을 ${VTIME_STEP}분 단위로 변경합니다.\n입력한 항목들에 공통 적용됩니다.</p>
+        <div class="vtime-row">
+          <button class="vtp-btn" data-sheet-act="step" data-d="-1" aria-label="시간 줄이기">−</button>
+          <div class="vtime-val" data-v>${fmt()}</div>
+          <button class="vtp-btn" data-sheet-act="step" data-d="1" aria-label="시간 늘리기">+</button>
+        </div>`,
+      buttons: [{ label: '취소', act: 'cancel', line: true }, { label: '확인', act: 'ok' }],
+    },
+    {
+      step: (t) => !t.dataset.held && step(Number(t.dataset.d) * VTIME_STEP),
       now: () => {
-        [h, m] = nowHHMM().split(':').map(Number);
+        total = (([h, m]) => h * 60 + m)(nowHHMM().split(':').map(Number));
         paint();
       },
       cancel: () => closeSheet(),
       ok: () => {
-        v.time = `${pad2(h)}:${pad2(m)}`;
+        v.time = fmt();
         closeSheet();
         rerender();
         toast(`측정 시간을 ${v.time}(으)로 바꿨습니다.`);
       },
     },
-    { cls: 'vtime' },
   );
-  const sheet = document.querySelector('#sheet-layer .sheet.vtime');
+  const dlg = document.querySelector('#sheet-layer .dlg.vtime');
   function paint() {
-    sheet.querySelector('[data-v="h"]').textContent = pad2(h);
-    sheet.querySelector('[data-v="m"]').textContent = pad2(m);
+    dlg.querySelector('[data-v]').textContent = fmt();
   }
   function step(dm) {
-    const t = (((h * 60 + m + dm) % 1440) + 1440) % 1440;
-    h = Math.floor(t / 60);
-    m = t % 60;
+    total = (((total + dm) % 1440) + 1440) % 1440;
     paint();
   }
   // long-press repeats
-  sheet.querySelectorAll('.vtp-btn').forEach((b) => {
+  dlg.querySelectorAll('.vtp-btn').forEach((b) => {
     let timer = null;
     const end = () => {
       clearTimeout(timer);
@@ -675,23 +679,25 @@ function openVitalTime() {
       delete b.dataset.held;
       timer = setTimeout(() => {
         b.dataset.held = '1';
-        timer = setInterval(() => step(Number(b.dataset.d) * (b.dataset.sheetAct === 'h' ? 60 : 1)), 90);
+        timer = setInterval(() => step(Number(b.dataset.d) * VTIME_STEP), 90);
       }, 400);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, end));
   });
-  paint();
 }
 
-/** 저장 전 확인 팝업: 입력된 값을 보여주고, 빈 칸이 있으면 함께 알려준 뒤 저장을 확인받는다 (2026-11-27 요청). */
+/** 저장 전 확인 팝업: 전체 6항목을 보여주고(미입력은 '-'), 빈 칸이 있으면 함께 알려준 뒤 저장을 확인받는다
+    (2026-11-27 요청, 2026-11-30 Figma neo-vital-check-01 반영: 전체 항목 표시 · 경고색 유지 · 하단 시각/담당자). */
 function openVitalConfirm(filled, empty) {
   const values = vitalValues();
+  const emptyKeys = new Set(empty.map((i) => i.k));
   // 가독성 위해 글자 키우고 수치 · 단위를 분리 (2026-11-27 요청) — .dlg.vconfirm 전용 스타일 (screens.css)
-  const rows = filled
-    .map(
-      (i) =>
-        `<div class="prn-row"><span class="k">${i.k}</span><span class="vu"><span class="v">${esc(values[i.k])}</span><span class="u">${esc(i.unit)}</span></span></div>`,
-    )
+  const rows = state.vitals.items
+    .map((i) => {
+      const has = !emptyKeys.has(i.k);
+      const flag = has ? flagOf(i.k, values[i.k]) : '';
+      return `<div class="prn-row"><span class="k">${i.k}</span><span class="vu"><span class="v${flag ? ` ${flag}` : ''}">${has ? esc(values[i.k]) : '-'}</span><span class="u">${esc(i.unit)}</span></span></div>`;
+    })
     .join('');
   // 미입력 항목은 안내 문구 안에 묻히지 않게 따로 강조 표시 (2026-11-27 요청, .tube-hint 재사용)
   const emptyNote = empty.length
@@ -699,12 +705,12 @@ function openVitalConfirm(filled, empty) {
     : '';
   openDialog(
     {
-      title: '활력징후 저장',
-      tone: 'plain',
+      title: '활력징후',
+      tone: 'info',
       cls: 'vconfirm',
-      desc: '입력한 값을 저장할까요?',
-      body: `${emptyNote}<div class="prn-box">${rows}</div>`,
-      buttons: [{ label: '취소', act: 'cancel', line: true }, { label: '저장', act: 'ok' }],
+      desc: '측정값이 정확한 지 확인해주세요.\n입력한 값은 EMR에 즉시 저장됩니다.',
+      body: `<div class="prn-box">${rows}</div>${emptyNote}<p class="vconfirm-foot"><span>${DEMO_DATE} ${state.work.vital.time}</span><span>${NURSE.label} (${NURSE.no})</span></p>`,
+      buttons: [{ label: '취소', act: 'cancel', line: true }, { label: '확인', act: 'ok' }],
     },
     {
       cancel: () => closeSheet(),
@@ -748,7 +754,7 @@ register('vital', {
     return `
       ${header({ title: KINDS.vital.title, left: 'back', right: 'menu' })}
       <div class="screen-body scroll task-w vital-body${locked ? ' task-lock' : ''}">
-        <div class="task-top">${aiButton()}${locked ? lockHint('이어서 활력징후를 입력합니다.') : ''}${patientCard({ prn: state.orders.some((o) => o.prn), locked, confirmed: !locked })}</div>
+        <div class="task-top">${locked ? aiButton() : aiBarButton()}${locked ? lockHint('이어서 활력징후를 입력합니다.') : vitalQuickChips()}${patientCard({ prn: state.orders.some((o) => o.prn), locked, confirmed: !locked })}</div>
         <section class="vcard">
           <div class="vcard-head">
             <span class="l"><span class="vcard-title">활력징후</span>${voiceButton()}${photoButton()}</span>
@@ -805,6 +811,7 @@ register('vital', {
     'scan-patient': () => handleWorkScan('vital', PATIENT.barcode),
     'scan-sim-patient': () => openSim('vital'),
     'time-sheet': () => openVitalTime(),
+    'ai-scan': () => go('qscan'),
     // 사진 입력: 환자 모니터를 찍으면 인식한 값이 입력 칸에 채워짐 (팔찌 스캔 없이, 이 환자)
     vphoto: () => startCamera({ pid: state.pid, shoot: 'fill' }),
     vstep: (t) => {
@@ -1049,7 +1056,7 @@ register('care3', {
     const body = kinds.map((k) => CARE_SECTION[k](shared)).join('');
     return `${hdr}${resetBar()}
       <div class="screen-body scroll task-w">
-        <div class="task-top">${aiButton()}${patientCard({ prn, confirmed: true })}</div>
+        <div class="task-top">${aiBarButton()}${patientCard({ prn, confirmed: true })}</div>
         ${body}
         ${shared ? careScanButton(kinds) : ''}
       </div>`;

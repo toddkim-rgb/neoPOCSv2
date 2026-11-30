@@ -34,6 +34,17 @@ export const resetBar = (act = 'reset-scan') => `<div class="reset-row"><button 
 export const aiButton = (act = 'voice') =>
   `<button class="btn-ai" data-act="${act}"><span class="ai-ico">${aiBadge}</span><span>음성간호메모 진행하기</span></button>`;
 
+/** 환자 확인 후(활성화) 업무 화면 상단에 놓는 AI 커맨드바 모양의 버튼 (2026-11-30 Figma neo-vital-task-01 활성화 반영).
+    실제 텍스트 명령 입력 대신, 눌렀을 때 바로 음성간호메모로 들어가는 고정 동작 하나만 둔다(업무 화면 안에서는 범용 명령이 필요 없음). */
+export const aiBarButton = (act = 'voice') => `
+  <button type="button" class="ai-bar ai-bar-btn" data-act="${act}">
+    <span class="ai-field">
+      <span class="ai-plus">${icon.plus}</span>
+      <span class="ai-input ai-input-ph">지금 필요한 업무를 알려주세요!</span>
+    </span>
+    <span class="ai-go"><span class="wave">${icon.voiceWave}</span></span>
+  </button>`;
+
 /* ---------- centered status block ---------- */
 export const statusBlock = ({ img, title, desc }) => `
   <div class="status">
@@ -112,7 +123,7 @@ const exclRow = (o, interactive) =>
 /** A dose of this round that can be taken out of it: swipe left (or long-press) → 삭제 · 취소 (swipe.js). */
 export const canExclude = (o) => !!o.now && !o.prn && !o.excl;
 
-function medCard(o, { interactive = false, future = false } = {}) {
+export function medCard(o, { interactive = false, future = false } = {}) {
   const tags = o.tags.map((t) => badge(t.t, t.kind || '')).join('');
   const warn = o.ham ? `<img class="warn" src="${asset3d('warning-red')}" alt="고위험">` : '';
   const count = o.count ? `${o.count[0]}/${o.count[1]}회` : 'PRN';

@@ -69,8 +69,8 @@ const MEMO_TYPE = {
   bld: ['perform', '채혈하기', '#44a0d6'],
   trf: ['perform', '수혈하기', '#44a0d6'],
   vital: ['perform', '활력징후', '#79c97d'],
-  detail: ['round', '병상 라운딩', '#99a4b4'],
-  hub: ['round', '병상 라운딩', '#99a4b4'],
+  detail: ['round', '병동라운딩', '#99a4b4'],
+  hub: ['round', '병동라운딩', '#99a4b4'],
 };
 
 export function summaryBox() {
@@ -301,7 +301,6 @@ function commitSave(v, free) {
     id: `m${Date.now()}`, kind, type, color, at: `${DEMO_DATE.replace(/-/g, '.')} ${hm}`, reviewed: true, fresh: true,
     items: v.sum.map((x) => ({ ...x })), script: v.script.map((x) => ({ ...x })),
   });
-  state.memoTab = kind;
   replace('voice', { step: 'done', ...(free ? { free: 1 } : {}) }, 'fade');
 }
 

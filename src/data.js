@@ -25,6 +25,26 @@ export const PATIENT = {
 export const patientTitle = () => `${PATIENT.name}(${PATIENT.id})`;
 const KIM = PATIENT.name; // 김철수's own records keep his name whoever is selected later
 
+// 환자상세 약물이상반응·감염정보 pill의 한글 표기 (2026-11-30 Figma 반영). VRE는 Figma 목업의 '격리해제'가
+// 실제로는 뜻이 안 맞아(격리 해제 여부이지 VRE의 번역이 아님) 표준 임상 용어로 바로잡았다.
+export const ALLERGY_KO = {
+  Penicillin: '페니실린', Aspirin: '아스피린', 'Iodinated contrast': '요오드조영제', Sulfonamide: '설파제',
+  Cefaclor: '세파클러', Codeine: '코데인', NSAIDs: 'NSAID 계열',
+};
+export const INFECTION_KO = {
+  VRE: '반코마이신내성장알균', MRSA: '메티실린내성황색포도알균', CRE: '카바페넴내성장내세균',
+};
+
+// 환자상세 '처방오더(PRN)' 카드 (2026-11-30 Figma 반영): 환자 공통 필요시 처방 카테고리 — 그날의 투약 오더(state.orders의
+// prn:true 항목)와는 별개로, 입원 중 상시 승인된 PRN 약물군을 보여준다.
+export const PRN_CATALOG = [
+  ['통증조절', '타이레놀, NSAIDs, 진통제'],
+  ['발열조절', '해열진통제, 해열주사'],
+  ['소화조절', '진토제, 제산제'],
+  ['수면불안', '수면유도제, 항불안제'],
+  ['혈압혈당', '혈압강하제, 속효성 인슐린'],
+];
+
 // Medication orders. `group` keeps bundled (묶음처방) orders on one coloured bar.
 // `hist` rows are already given; `now` is the dose being administered at the current slot.
 export function createOrders() {
@@ -192,7 +212,7 @@ export const DEFAULT_QUICK = ['care3', 'vital', 'care', 'mother']; // 퀵메뉴 
 export const ROOMS = ['항암주사실', '일반주사실', '일반주사실2', '소아주사실', '임상1주사실', '임상2주사실', '면역(성인)', '면역(소아)'];
 export const DEPT = '내분비내과';
 
-// 김철수's memos: 수행별 (per task) and 병상 라운딩. `reviewed` = "AI가 요약한 콘텐츠를 검토했습니다."
+// 김철수's memos: 수행별 (per task) and 병동라운딩. `reviewed` = "AI가 요약한 콘텐츠를 검토했습니다."
 export function createMemos() {
   return [
     {
@@ -213,7 +233,7 @@ export function createMemos() {
       script: null, // = TRANSCRIPT
     },
     {
-      id: 'm3', kind: 'round', type: '병상 라운딩', color: '#99a4b4', at: '2026.09.04 13:00', reviewed: true,
+      id: 'm3', kind: 'round', type: '병동라운딩', color: '#99a4b4', at: '2026.09.04 13:00', reviewed: true,
       items: [{ title: '환자 기립 시 경미한 통증', desc: '수술부위 통증은 완화됨을 표현 했으나 기립 시 경미한 통증 호소, 침상 난간 거치 및 낙상 예방 교육 시행함' }],
       script: [
         { who: NURSE.label, time: '12:56', nurse: true, text: '라운딩 왔습니다. 오늘 수술 부위 통증은 어떠세요?' },

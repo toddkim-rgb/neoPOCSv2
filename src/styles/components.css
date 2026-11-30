@@ -994,9 +994,26 @@ html.shot .sheet-dim {
   font-weight: 700;
   color: var(--c-text);
 }
+.dlg.vconfirm .vu .v.danger {
+  color: var(--c-danger-text);
+}
+.dlg.vconfirm .vu .v.warn {
+  color: var(--c-warn);
+}
 .dlg.vconfirm .vu .u {
   font-size: 13px;
   color: var(--c-gray);
+}
+/* 전체 항목 아래 측정 시각 · 담당자 (2026-11-30 Figma neo-vital-check-01) */
+.vconfirm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--c-slate);
 }
 
 /* ---------- switches, dots, sheet header extras ---------- */

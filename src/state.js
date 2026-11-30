@@ -98,8 +98,10 @@ export const state = {
   settings: defaultSettings(), // 사용자설정 — kept across logins, cleared by 로그아웃
   room: ROOMS[0], // 주사실 설정 (= 근무위치, 사용자 정보에 표시)
   care3Scanned: false, // 투약/채혈/수혈 통합 업무: 환자 팔찌를 이미 스캔했는지
-  memoTab: 'perform', // 수행별 | 병상 라운딩
+  memoTab: 'all', // 전체 | 수행별 | 병동라운딩
+  memoGroupClosed: new Set(), // 전체 탭에서 접은 그룹(type) — 기본은 전부 펼침
   vhistOpen: false, // 환자 상세 · 임상관찰기록 '상세보기'
+  planTab: 'all', // 환자상세 '금일 처방 플랜 상세' — 전체 | 투약 | 채혈
 };
 
 // orders · work (채혈·수혈·활력징후) · vitals (임상관찰기록) · memos always belong to the selected patient
@@ -307,8 +309,10 @@ export function resetDemo() {
   state.scriptOpen = { review: false, detail: [false, false] };
   state.vocr = null;
   state.vphoto = null;
-  state.memoTab = 'perform';
+  state.memoTab = 'all';
+  state.memoGroupClosed = new Set();
   state.vhistOpen = false;
+  state.planTab = 'all';
   selectPatient(DEFAULT_PID, { force: true });
 }
 

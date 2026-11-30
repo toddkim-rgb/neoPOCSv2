@@ -11,6 +11,7 @@ import './screens/hub.js';
 import './screens/med.js';
 import './screens/voice.js';
 import './screens/detail.js';
+import './screens/plan.js';
 import './screens/vitals.js';
 import './screens/work.js';
 import './screens/nav.js';

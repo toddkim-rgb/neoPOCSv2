@@ -1,4 +1,5 @@
-// 음성간호메모 메인 (00: 환자별 확인대기 목록) → 환자별 메모 (01 수행별 · 02 병상 라운딩) — SSol design, phase 3.
+// 음성간호메모 메인 (00: 환자별 확인대기 목록) → 환자별 메모 상세 (전체 · 수행별 · 병동라운딩, 2026-11-30 Figma 반영:
+// '전체' 탭은 type별로 접고 펼 수 있는 그룹으로 보여준다) — SSol design, phase 3.
 // Reviewing a memo ("AI가 요약한 콘텐츠를 검토했습니다.") turns 확인대기 into 확인완료.
 import { register, go, pop, rerender } from '../router.js';
 import { header, asset3d, esc, toast, patientCard } from '../ui.js';
@@ -11,7 +12,7 @@ import { openMedDialog } from './med.js';
 import { scriptBubbles } from './voice.js';
 
 const meta = (a, b) => `<span class="meta">${esc(a)}<i class="sep">|</i>${esc(b)}</span>`;
-const chip = (text, tone) => `<span class="gchip ${tone}"><span>${esc(text)}</span></span>`;
+export const chip = (text, tone) => `<span class="gchip ${tone}"><span>${esc(text)}</span></span>`;
 const sortAt = (m) => m.at.replace(/\D/g, '');
 
 /** One row per patient who has memos (이름순), computed from their memos. */
@@ -89,21 +90,63 @@ function memoCard(m) {
     </section>`;
 }
 
+const MEMO_TABS = [
+  ['all', '전체'],
+  ['perform', '수행별'],
+  ['round', '병동라운딩'],
+];
+
+/** 전체 탭: type별로 묶어 접고 펼 수 있는 그룹으로 보여준다 (2026-11-30 Figma 반영). */
+function memoGroups(list) {
+  const groups = [];
+  for (const m of list) {
+    let g = groups.find((x) => x.type === m.type);
+    if (!g) {
+      g = { type: m.type, color: m.color, items: [] };
+      groups.push(g);
+    }
+    g.items.push(m);
+  }
+  return groups;
+}
+function memoGroup(g) {
+  const pending = g.items.some((m) => !m.reviewed);
+  const closed = state.memoGroupClosed.has(g.type);
+  return `
+    <div class="memo-group">
+      <button class="memo-group-head" data-act="group" data-t="${esc(g.type)}" aria-expanded="${!closed}">
+        <span class="l"><i class="gdot" style="background:${g.color}"></i><b>${esc(g.type)}</b></span>
+        <span class="r">${chip(pending ? '확인대기' : '확인완료', pending ? 'purple' : 'green')}<span class="chev">${closed ? icon.arrowDown : icon.arrowUp}</span></span>
+      </button>
+      ${closed ? '' : `<div class="memo-group-body">${g.items.map(memoCard).join('')}</div>`}
+    </div>`;
+}
+
 register('vpatient', {
   bg: 'screen',
   render: (params) => {
     if (params.tab) state.memoTab = params.tab;
     const tab = state.memoTab;
-    const list = state.memos.filter((m) => m.kind === tab);
+    const total = state.memos.length;
+    const pending = state.memos.filter((m) => !m.reviewed).length;
+    const list = tab === 'all' ? state.memos : state.memos.filter((m) => m.kind === tab);
     return `
       ${header({ title: '음성간호메모', left: 'back', right: 'menu' })}
       <div class="screen-body scroll vpatient">
         ${patientCard({ prn: state.orders.some((o) => o.prn) })}
+        <section class="dcard">
+          <div class="dcard-head"><h3 class="dcard-title">음성간호메모<small>총 ${total}건</small></h3>${pending ? chip(`확인대기 ${pending}건`, 'purple') : ''}</div>
+        </section>
         <div class="sort-row memo-tabs" role="tablist">
-          <button class="sort-chip${tab === 'perform' ? ' on' : ''}" data-act="tab" data-t="perform" role="tab" aria-selected="${tab === 'perform'}">수행별</button>
-          <button class="sort-chip${tab === 'round' ? ' on' : ''}" data-act="tab" data-t="round" role="tab" aria-selected="${tab === 'round'}">병상 라운딩</button>
+          ${MEMO_TABS.map(([k, label]) => `<button class="sort-chip${tab === k ? ' on' : ''}" data-act="tab" data-t="${k}" role="tab" aria-selected="${tab === k}">${label}</button>`).join('')}
         </div>
-        ${list.length ? list.map(memoCard).join('') : '<p class="memo-empty">음성간호메모가 없습니다.</p>'}
+        ${
+          !list.length
+            ? '<p class="memo-empty">음성간호메모가 없습니다.</p>'
+            : tab === 'all'
+              ? memoGroups(list).map(memoGroup).join('')
+              : list.map(memoCard).join('')
+        }
       </div>`;
   },
   actions: {
@@ -114,6 +157,12 @@ register('vpatient', {
     tab: (t, params) => {
       state.memoTab = t.dataset.t;
       params.tab = t.dataset.t;
+      rerender();
+    },
+    group: (t) => {
+      const type = t.dataset.t;
+      if (state.memoGroupClosed.has(type)) state.memoGroupClosed.delete(type);
+      else state.memoGroupClosed.add(type);
       rerender();
     },
     script: (t) => {

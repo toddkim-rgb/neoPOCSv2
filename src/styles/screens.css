@@ -524,6 +524,38 @@ html.shot .ai-chips {
   gap: 6px;
   height: 48px;
 }
+/* 업무 화면 상단의 AI 커맨드바 버튼 (2026-11-30 Figma neo-vital-task-01 활성화 반영): .ai-bar 모양을 그대로 쓰되
+   실제 입력 칸이 아니라 버튼 하나 — 눌리면 음성간호메모로 들어간다. */
+.ai-bar-btn {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-input-ph {
+  display: flex;
+  align-items: center;
+  color: var(--c-gray);
+}
+/* 활력징후 AI 커맨드바 아래 바로가기 3종 */
+.vai-quick {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.vai-chip {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--c-white);
+  box-shadow: var(--shadow1);
+  font-size: 16px;
+  line-height: 18px;
+  color: var(--c-slate);
+  white-space: nowrap;
+}
 .ai-field {
   flex: 1 1 auto;
   min-width: 0;
@@ -1109,7 +1141,31 @@ html.shot .wave i {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 20px;
+  gap: 8px;
+  min-height: 20px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.dcard-head .chev {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--c-gray);
+}
+.dcard-head .l,
+.dcard-head .r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dcard-head .r {
+  flex: 0 0 auto;
 }
 .ai-label {
   display: flex;
@@ -1330,6 +1386,75 @@ html.shot .wave i {
   line-height: 13px;
   color: var(--c-gray);
   text-align: right;
+}
+/* 환자상세 '활력징후' 한 줄 목록 (2026-11-30 Figma 반영): 항목마다 이름·시각 + 값 + 미니 그래프 + 정상/주의/경고 */
+.vrow-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--c-white);
+  box-shadow: var(--shadow1);
+}
+.vrow-left {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.vrow-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.vrow-date {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--c-gray);
+}
+.vrow-val {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.vrow-spark {
+  width: 48px;
+  height: 24px;
+  flex: 0 0 auto;
+}
+.vrow-spark polyline {
+  stroke: var(--c-gray);
+}
+.vrow-spark.danger circle {
+  fill: var(--c-danger-text);
+}
+.vrow-spark.warn circle {
+  fill: var(--c-warn);
+}
+.vrow-spark:not(.danger):not(.warn) circle {
+  fill: #3fb36b;
+}
+.vflag.ok {
+  background: var(--c-badge);
+  color: var(--c-badge-text);
+}
+/* 처방오더(PRN): 환자 공통 필요시 처방 카테고리 (2026-11-30 Figma 반영) */
+.dcard.prn {
+  border-color: var(--c-blue);
+  background: #eef7fd;
+}
+.dcard.prn .dcard-title {
+  color: var(--c-blue-deep);
+}
+.dcard.prn .dcard-title svg {
+  color: var(--c-blue-deep);
 }
 
 .dcard.allergy,
@@ -2563,54 +2688,48 @@ html.shot .cam-sway {
   height: 12px;
   color: var(--c-gray);
 }
-.vtime-pick {
+/* 측정 시간 변경 다이얼로그: '실시간' 배지 + 10분 단위 −/+ 한 줄 (2026-11-30 Figma neo-vital-time-01) */
+.vtime-tag {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 18px;
-  margin: 6px 0 22px;
+  margin: 2px 0 14px;
 }
-.vtp-col {
+.vtime-row {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+  margin: 0 0 4px;
 }
 .vtp-btn {
   display: grid;
   place-items: center;
-  width: 64px;
+  width: 40px;
   height: 40px;
+  flex: 0 0 auto;
   border: 1px solid var(--c-line);
   border-radius: 10px;
   background: var(--c-white);
   color: var(--c-slate);
+  font-size: 22px;
+  font-weight: 700;
   touch-action: manipulation;
 }
 .vtp-btn:active {
   background: #eef7fd;
 }
-.vtp-btn svg {
-  width: 22px;
-  height: 22px;
-}
-.vtp-v {
-  font-size: 41px;
-  line-height: 48px;
+.vtime-val {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-white);
+  font-size: 28px;
   font-weight: 700;
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
-}
-.vtp-l {
-  font-size: 13px;
-  line-height: 14px;
-  color: var(--c-gray);
-}
-.vtp-colon {
-  margin-bottom: 20px;
-  font-size: 37px;
-  font-weight: 700;
-  color: var(--c-gray);
 }
 .vvoice-btn {
   display: inline-flex;
@@ -3109,6 +3228,48 @@ html.shot .cam-sway {
 .memo-head .at {
   margin-left: 4px;
   color: var(--c-gray);
+}
+/* 음성간호메모 상세 '전체' 탭: type별 접고 펼 수 있는 그룹 (2026-11-30 Figma 반영) */
+.memo-group + .memo-group {
+  margin-top: 10px;
+}
+.memo-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--c-white);
+  box-shadow: var(--shadow1);
+}
+.memo-group-head .l {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+.memo-group-head .l b {
+  font-weight: 700;
+  color: var(--c-text);
+}
+.memo-group-head .r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.memo-group-head .chev {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--c-gray);
+}
+.memo-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
 }
 .memo-items {
   padding: 16px 8px 4px;

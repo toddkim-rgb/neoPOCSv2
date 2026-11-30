@@ -454,6 +454,11 @@ try {
   await expect('vital');
   if ((await page.$eval('#root', (e) => e.dataset.bg)) !== 'green') throw new Error('활력징후 should use the green theme');
   if (await page.$('.scr-vital [data-act="mode"]')) throw new Error('활력징후 should not have 플랜 / 실시간');
+  // AI 커맨드바가 상단에 활성 스타일로, 그 아래 바로가기 3종 (2026-11-30 Figma neo-vital-task-01 활성화)
+  if (!(await page.$('.task-top .ai-bar-btn'))) throw new Error('활성화 상태는 AI 커맨드바 스타일이어야 함');
+  if (await page.$('.task-top .btn-ai')) throw new Error('활성화 상태에 옛 AI 버튼이 남아있음');
+  const vitalQuick = await page.$$eval('.vai-chip', (els) => els.map((e) => e.textContent));
+  if (vitalQuick.join(',') !== '음성간호메모,환자모니터,스캔하기') throw new Error(`활력징후 바로가기 3종: ${vitalQuick}`);
   // cells start empty, the previous record under each one
   const firstCells = await page.$$eval('.vval', (els) => els.map((e) => e.value).join(''));
   if (firstCells) throw new Error(`활력징후 cells should start empty: ${firstCells}`);
@@ -474,13 +479,15 @@ try {
   await sleep(150);
   const bt = await page.$eval('.vt-cell[data-k="BT"] .vflag-tag', (e) => e.textContent + '|' + e.className);
   if (!bt.startsWith('경고')) throw new Error(`BT flag: ${bt}`);
-  // 측정 시간: 지금 → 시 · 분 (1분 단위)
+  // 측정 시간 변경: 가운데 다이얼로그, '실시간' 배지 + 10분 단위 −/+ (2026-11-30 Figma neo-vital-time-01)
   await tap('[data-act="time-sheet"]', 'vital-time-sheet');
-  await page.click('.sheet.vtime [data-sheet-act="m"][data-d="1"]');
-  await page.click('.sheet.vtime [data-sheet-act="m"][data-d="1"]');
-  await page.click('.sheet.vtime [data-sheet-act="h"][data-d="-1"]');
-  const picked = await page.$eval('.sheet.vtime', (s) => `${s.querySelector('[data-v="h"]').textContent}:${s.querySelector('[data-v="m"]').textContent}`);
-  await tap('.sheet.vtime [data-sheet-act="ok"]', 'vital-time-ok');
+  await expectDialog('측정 시간 변경');
+  if (!(await page.$('.dlg.vtime .vtime-tag .chip.on'))) throw new Error('측정 시간 변경에 실시간 배지가 없음');
+  await page.click('.dlg.vtime [data-sheet-act="step"][data-d="1"]');
+  await page.click('.dlg.vtime [data-sheet-act="step"][data-d="1"]');
+  await page.click('.dlg.vtime [data-sheet-act="step"][data-d="-1"]');
+  const picked = await page.$eval('.dlg.vtime [data-v]', (e) => e.textContent);
+  await tap('.dlg.vtime [data-sheet-act="ok"]', 'vital-time-ok');
   const foot = await page.$eval('.vtime-btn b', (e) => e.textContent);
   if (foot !== picked) throw new Error(`측정 시간 not applied: ${foot} (picked ${picked})`);
   // 초기화 empties the cells; 음성 입력 fills all six, then BT is corrected by hand and saved
@@ -492,11 +499,23 @@ try {
   const voiced = await page.$$eval('.vval', (els) => els.map((e) => e.value).join(' '));
   console.log('음성 입력:', vHeard, '→', voiced);
   if (voiced.split(' ').filter(Boolean).length !== 6) throw new Error(`voice should fill all six: ${voiced}`);
+  // 확인 팝업은 전체 6항목을 보여주고, 미입력은 '-'로 표시 (2026-11-30 Figma neo-vital-check-01)
+  await page.click('.vval[data-k="RR"]', { clickCount: 3 });
+  await page.keyboard.press('Backspace');
+  await tap('[data-act="save"]', 'vital-save-missing');
+  await expectDialog('활력징후');
+  const vconfirmRows = await page.$$eval('.dlg.vconfirm .prn-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  if (vconfirmRows.length !== 6) throw new Error(`활력징후 확인 팝업은 6항목을 모두 보여줘야 함: ${vconfirmRows}`);
+  if (!vconfirmRows.some((r) => r.startsWith('RR') && r.includes('-'))) throw new Error(`미입력 RR이 '-'로 보이지 않음: ${vconfirmRows}`);
+  if (!(await page.$eval('.dlg.vconfirm .tube-hint', (e) => e.textContent)).includes('RR')) throw new Error('미입력 안내에 RR이 없음');
+  await tap('.dlg [data-sheet-act="cancel"]', 'vital-save-missing-cancel');
+  await page.click('.vval[data-k="RR"]', { clickCount: 3 });
+  await page.type('.vval[data-k="RR"]', '18');
   await page.click('.vval[data-k="BT"]', { clickCount: 3 });
   await page.type('.vval[data-k="BT"]', '37.9');
   // 저장 전 확인 팝업 (2026-11-27): 입력값을 보여주고 저장을 한 번 더 확인받는다
   await tap('[data-act="save"]', 'vital-save-confirm');
-  await expectDialog('활력징후 저장');
+  await expectDialog('활력징후');
   await tap('.dlg [data-sheet-act="ok"]', 'vital-done');
   await expect('wdone');
   await tap('[data-act="ok"]', 'vital-scan-again');
@@ -504,11 +523,40 @@ try {
   await scanWedge('P21212457');
   await tap('.pcard[data-act="patient-detail"] .pcard-row', 'vital-detail');
   await expect('detail');
-  const saved = await page.$$eval('.vgrid .vcell', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+  // 환자상세 재구성 (2026-11-30 Figma 반영): 상단 AI 커맨드바 · 기본정보+진료상세 통합 카드 · PRN 카드 · 한글 표기 · 활력징후 한 줄 목록
+  if (!(await page.$('.ai-bar-btn'))) throw new Error('환자상세 상단에 AI 커맨드바가 없음');
+  const infoRows = await page.$$eval('.detail > .dcard:first-of-type .drow', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  if (infoRows.length !== 8 || !infoRows.join(' ').includes('진료과') || !infoRows.join(' ').includes('담당의')) throw new Error(`환자상세 통합 카드(8행 기대): ${infoRows}`);
+  const allergyText = await page.$eval('.dcard.allergy .pills', (e) => e.textContent);
+  if (!allergyText.includes('페니실린')) throw new Error(`약물이상반응 한글 표기 누락: ${allergyText}`);
+  if (!(await page.$('.dcard.prn'))) throw new Error('처방오더(PRN) 카드가 없음');
+  const saved = await page.$$eval('.vrow', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
   console.log('임상관찰기록:', saved);
   if (!saved.includes('37.9')) throw new Error('saved BT not shown on the detail screen');
   const savedAt = await page.$eval('.dcard.vitals .dcard-meta', (e) => e.textContent);
   if (!savedAt.includes(picked)) throw new Error(`saved 측정 시간: ${savedAt} (picked ${picked})`);
+  if (!(await page.$eval('.dcard.vitals .gchip.green', (e) => e.textContent)).includes('이상징후')) throw new Error('이상징후 배지 없음');
+  // 음성간호메모 · 금일 처방 플랜 요약 줄 → 전체화면(탭 포함, 2026-11-30 Figma 반영)
+  await tap('[data-act="open-memo"]', 'detail-open-memo');
+  await expect('vpatient');
+  if (!(await page.$('.memo-group-head'))) throw new Error("'전체' 탭은 그룹으로 보여야 함");
+  // 김철수는 그룹이 2개(투약하기·병동라운딩)라 첫 그룹만 보고 판단한다(다른 그룹의 body와 섞이면 안 됨)
+  const firstGroupOpen = () => page.$eval('.memo-group', (el) => !!el.querySelector('.memo-group-body'));
+  await tap('.memo-group-head', 'memo-group-collapse');
+  if (await firstGroupOpen()) throw new Error('그룹 접기가 동작하지 않음');
+  await tap('.memo-group-head', 'memo-group-expand');
+  if (!(await firstGroupOpen())) throw new Error('그룹 펼치기가 동작하지 않음');
+  await tap('.sort-chip[data-t="perform"]', 'memo-tab-perform');
+  if (await page.$('.memo-group-head')) throw new Error("'수행별' 탭은 그룹으로 보이면 안 됨");
+  await tap('[data-act="hdr-back"]', 'memo-back-to-detail');
+  await expect('detail');
+  await tap('[data-act="open-plan"]', 'detail-open-plan');
+  await expect('plan');
+  await tap('.sort-chip[data-t="bld"]', 'plan-tab-bld');
+  const bldOnlyCount = await page.$$eval('.med-card', (els) => els.length);
+  if (bldOnlyCount !== 2) throw new Error(`채혈 탭 카드 수: ${bldOnlyCount}`);
+  await tap('[data-act="hdr-back"]', 'plan-back-to-detail');
+  await expect('detail');
   // 활력징후 트렌드 (2026-11-27): '직전 기록'(24시간 전 값) 대신 과거 3일치 그래프를 6칸에 각각 보여준다
   await tap('[data-act="vitals-more"]', 'vital-trend');
   const trendRec = await page.evaluate(() => ({
@@ -575,8 +623,9 @@ try {
   await command('메모 목록'); // + → 음성메모 now records right away; the list is a command / hamburger tile
   await expect('vmain');
   const before = await page.$eval('.vmain .hub-headline', (e) => e.textContent.replace(/\s+/g, ' '));
-  await tap('[data-act="open-memos"]', 'vpatient');
+  await tap('.myrow[data-pid="21212457"]', 'vpatient'); // 김철수 (2026-11-30: 강태우·정민호에도 메모가 생겨 더는 목록 첫 줄이 아님)
   await expect('vpatient');
+  await tap('.sort-chip[data-t="perform"]', 'vpatient-perform'); // 전체 탭은 그룹이라 nth-of-type(2)가 다른 뜻이 됨 — 수행별 평면 목록에서 확인
   const firstType = await page.$eval('.memo-card .memo-head b', (e) => e.textContent);
   if (firstType !== '투약하기') throw new Error(`saved memo should be listed first: ${firstType}`);
   await tap('.memo-card:nth-of-type(2) [data-act="script"]', 'memo-script-open');
@@ -839,7 +888,7 @@ try {
   }
   // 빈 칸이 있어도 저장 (저장 전 확인 팝업에 미입력 안내가 함께 보임)
   await tap('[data-act="save"]', 'asy-vital-save-confirm');
-  await expectDialog('활력징후 저장');
+  await expectDialog('활력징후');
   await tap('.dlg [data-sheet-act="ok"]', 'asy-vital-done');
   await expect('wdone');
   const asyDesc = await page.$eval('.status-desc', (e) => e.textContent);
@@ -888,10 +937,10 @@ try {
   const mge = await page.evaluate(() => ({
     allergy: document.querySelector('.allergy .pills').textContent.trim(),
     infection: document.querySelector('.infection .pills').textContent.trim(),
-    ai: document.querySelector('.ai-count').textContent,
+    ai: document.querySelector('[data-act="open-memo"] .dcard-title small').textContent,
   }));
   console.log('문가은 상세:', mge);
-  if (mge.allergy !== 'Codeine' || mge.infection !== '없음' || mge.ai !== '총 1건') throw new Error('문가은 detail wrong');
+  if (mge.allergy !== 'Codeine(코데인)' || mge.infection !== '없음' || mge.ai !== '총 2건') throw new Error('문가은 detail wrong');
   await tap('[data-act="hdr-back"]', 'mge-detail-back');
   await expect('hub');
 
@@ -900,7 +949,9 @@ try {
   await tap('[data-act="memos"]', 'vmain-3');
   await expect('vmain');
   const memoRows = await page.$$eval('.memo-rows .myrow-name', (els) => els.map((e) => e.textContent).join(' / '));
-  if (memoRows !== '김철수(21212457) / 문가은(21033456) / 서동건(20655321) / 안소율(20876654)') throw new Error(`vmain rows: ${memoRows}`);
+  // 2026-11-30: 강태우·정민호의 ai 요약도 memos 항목으로 합쳐서 이제 6명 모두 목록에 보임(가나다순)
+  if (memoRows !== '강태우(20733345) / 김철수(21212457) / 문가은(21033456) / 서동건(20655321) / 안소율(20876654) / 정민호(20812233)')
+    throw new Error(`vmain rows: ${memoRows}`);
   // 2026-11-30 요청: 음성간호메모 메인에 뒤로가기 버튼 추가
   await tap('[data-act="hdr-back"]', 'vmain-back');
   await expect('navmenu');
@@ -908,6 +959,7 @@ try {
   await expect('vmain');
   await tap('[data-act="open-memos"][data-pid="20655321"]', 'vpatient-sdg');
   await expectTitle('서동건(20655321)');
+  await tap('.sort-chip[data-t="perform"]', 'vpatient-sdg-perform'); // 탭이 이전 환자에서 넘어온 값일 수 있어 명시적으로 고정
   const sdgMemo = await page.$eval('.memo-card .memo-head b', (e) => e.textContent);
   if (sdgMemo !== '활력징후') throw new Error(`서동건 memo: ${sdgMemo}`);
   await tap('[data-act="hdr-back"]', 'vmain-4');

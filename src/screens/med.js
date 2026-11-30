@@ -7,7 +7,7 @@
 // wristband/prescription of two different patients is 환자/처방 불일치.
 import { register, go, replace, backTo, rerender } from '../router.js';
 import {
-  header, button, aiButton, statusBlock, patientCard, patientLine, medList, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar,
+  header, button, aiButton, aiBarButton, statusBlock, patientCard, patientLine, medList, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar,
 } from '../ui.js';
 import { icon } from '../icons.js';
 import { patientTitle, PATIENT, NURSE, NURSE2, TIME_SLOTS, STATUS_OPTIONS, HAM_CHECKS, TRF_CHECKS, bloodType } from '../data.js';
@@ -288,7 +288,7 @@ register('task', {
       // 환자 확인 완료: the 투약 list stays dim until a 투약 바코드 is scanned
       return `${hdr}${resetBar()}
         <div class="screen-body scroll task-d task-lock task-drug">
-          <div class="task-top">${aiButton()}${patientCard({ prn: hasPrn(), confirmed: true })}</div>
+          <div class="task-top">${aiBarButton()}${patientCard({ prn: hasPrn(), confirmed: true })}</div>
           ${medBody()}
         </div>`;
     }
@@ -305,7 +305,7 @@ register('task', {
     // 하단에는 투약수행 옆에 스캔 버튼도 항상 함께 둔다(스마트폰은 하드웨어 스캔 버튼이 없음).
     return `${hdr}${resetBar()}
       <div class="screen-body scroll task-b">
-        <div class="task-top">${aiButton()}${patientCard({ prn: hasPrn(), confirmed: true })}</div>
+        <div class="task-top">${aiBarButton()}${patientCard({ prn: hasPrn(), confirmed: true })}</div>
         ${medBody()}
       </div>`;
   },

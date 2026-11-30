@@ -125,6 +125,10 @@ html.night .hub-dots i {
   background: var(--n-card);
 }
 /* screens.css */
+html.night .vai-chip {
+  background: var(--n-card);
+}
+/* screens.css */
 html.night .ai-field {
   background: var(--n-card);
 }
@@ -175,6 +179,14 @@ html.night .vhist-toggle {
 /* screens.css */
 html.night .vgrid.prev .vcell {
   background: #1f2938;
+}
+/* screens.css */
+html.night .vrow {
+  background: var(--n-card);
+}
+/* screens.css */
+html.night .dcard.prn {
+  background: #163041;
 }
 /* screens.css */
 html.night .infection .pill {
@@ -277,6 +289,10 @@ html.night .vtp-btn:active {
   background: #163041;
 }
 /* screens.css */
+html.night .vtime-val {
+  background: var(--n-card);
+}
+/* screens.css */
 html.night .vv-stage[data-phase='done'] .vv-mic,
 html.night .vv-stage[data-phase='idle'] .vv-mic {
   background: var(--n-card);
@@ -336,6 +352,10 @@ html.night .set-stat:active {
 }
 /* screens.css */
 html.night .memo-card {
+  background: var(--n-card);
+}
+/* screens.css */
+html.night .memo-group-head {
   background: var(--n-card);
 }
 /* screens.css */
