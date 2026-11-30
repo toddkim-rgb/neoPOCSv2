@@ -105,14 +105,13 @@ const aiEntry = (e, i) => {
     </div>`;
 };
 
-/** Up to two entries: memos saved in this session ('2026.09.17 17:05' → '26/09/17 17:05'), then the EMR history. */
+/** 최종(가장 최근) 메모 하나만: 이번 세션에 저장한 메모('2026.09.17 17:05' → '26/09/17 17:05')가 있으면 그것, 없으면 EMR 이력. */
 function aiEntries() {
   const fresh = state.memos
     .filter((m) => m.fresh)
     .map((m) => ({ at: m.at.slice(2).replace(/\./g, '/'), summary: m.items, transcript: m.script }));
   const ai = PATIENT.ai;
-  const history = Array.from({ length: ai.repeat || 1 }, () => ai);
-  return { list: [...fresh, ...history].slice(0, 2), count: ai.count + fresh.length };
+  return { list: [fresh[0] || ai], count: ai.count + fresh.length };
 }
 
 const pills = (items) =>

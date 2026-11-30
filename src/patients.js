@@ -54,8 +54,8 @@ export const PATIENTS = [
         site: '천골·엉덩이', type: '욕창', stage: '2단계', w: '3.8', h: '2.6',
       },
     ],
-    // 환자상세 AI 음성간호메모 (design: two entries, 총 4건) — also what a new recording plays back
-    ai: { at: '26/09/14 17:00', count: 4, repeat: 2, summary: AI_SUMMARY, transcript: TRANSCRIPT },
+    // 환자상세 AI 음성간호메모: 최종 메모 하나만 보여줌(2026-11-30 요청) — also what a new recording plays back
+    ai: { at: '26/09/14 17:00', count: 4, summary: AI_SUMMARY, transcript: TRANSCRIPT },
   },
   {
     name: '강태우', id: '20733345', detail: 'M/50/O+', bed: '033-05-01', sex: 'm',

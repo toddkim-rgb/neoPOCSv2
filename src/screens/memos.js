@@ -31,7 +31,7 @@ register('vmain', {
     const rows = memoPatients();
     const pending = rows.reduce((n, r) => n + r.pending, 0);
     return `
-      ${header({ title: '음성간호메모', right: 'menu' })}
+      ${header({ title: '음성간호메모', left: 'back', right: 'menu' })}
       <div class="screen-body scroll hub-body vmain">
         <div class="hub-hello">
           <span class="hub-spark">${sparkles('vm-spark', '#C9A6FF', '#8B5CF6')}</span>
@@ -53,6 +53,9 @@ register('vmain', {
   mount: (el, params) => mountAiBar(el, params),
   actions: {
     ...AI_ACTIONS,
+    'hdr-back': () => {
+      if (!aiBack()) pop();
+    },
     'hdr-menu': () => go('navmenu'),
     'open-memos': (t) => {
       selectPatient(t.dataset.pid);

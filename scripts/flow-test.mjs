@@ -901,6 +901,11 @@ try {
   await expect('vmain');
   const memoRows = await page.$$eval('.memo-rows .myrow-name', (els) => els.map((e) => e.textContent).join(' / '));
   if (memoRows !== '김철수(21212457) / 문가은(21033456) / 서동건(20655321) / 안소율(20876654)') throw new Error(`vmain rows: ${memoRows}`);
+  // 2026-11-30 요청: 음성간호메모 메인에 뒤로가기 버튼 추가
+  await tap('[data-act="hdr-back"]', 'vmain-back');
+  await expect('navmenu');
+  await tap('[data-act="memos"]', 'vmain-again');
+  await expect('vmain');
   await tap('[data-act="open-memos"][data-pid="20655321"]', 'vpatient-sdg');
   await expectTitle('서동건(20655321)');
   const sdgMemo = await page.$eval('.memo-card .memo-head b', (e) => e.textContent);

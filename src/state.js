@@ -92,7 +92,7 @@ export const state = {
   planMode: 'plan', // '플랜' | '실시간'
   ham: null,
   voice: { notes: [], draft: '', origin: 'task' },
-  scriptOpen: { review: false, detail: [true, false] },
+  scriptOpen: { review: false, detail: [false, false] },
   vocr: null, // current 활력징후 OCR session
   vphoto: null, // the photo being recorded: { kind, attach, shows, media, art, photo } + its record form
   settings: defaultSettings(), // 사용자설정 — kept across logins, cleared by 로그아웃
@@ -304,7 +304,7 @@ export function urgentGroups() {
 export function resetDemo() {
   state.pt = newPatients();
   state.voice = { notes: [], draft: '', origin: 'task' };
-  state.scriptOpen = { review: false, detail: [true, false] };
+  state.scriptOpen = { review: false, detail: [false, false] };
   state.vocr = null;
   state.vphoto = null;
   state.memoTab = 'perform';
