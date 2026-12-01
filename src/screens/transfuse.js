@@ -9,9 +9,10 @@ import { header, button, badge, esc, toast, closeSheet, openDialog, asset3d, sta
 import { icon } from '../icons.js';
 import { NURSE, DEMO_DATE, bloodType, doneAt, doneWho } from '../data.js';
 import { patientById } from '../patients.js';
-import { state, completeTask, trfUnits, trfNext, trfLeft, trfDue, recordVitals, selectPatient } from '../state.js';
+import { state, completeTask, trfUnits, trfNext, trfLeft, trfDue, recordVitals, selectPatient, careChainSettle } from '../state.js';
 import { flagOf } from './vitals.js';
 import { toWorkScan, prevLine, prevValues, prevVital, stepValue, flagTag } from './work.js';
+import { careForceFinishMed } from './med.js';
 import { refreshHub } from './hub.js';
 import { voiceButton, openVoiceInput, flashVoiced } from '../vvoice.js';
 import { feedback } from '../feedback.js';
@@ -46,23 +47,50 @@ function runOf(unit) {
   return w.runs[unit];
 }
 
+/** 혈액팩 하나를 '시작'으로 기록하는 실제 상태 변경 — 이중 인증 화면과 분리해 둬서, 공용 수행 버튼이 이미
+ * 다른 업무의 인증으로 같이 확인된 것으로 보고 화면 없이 바로 끝낼 때도(`careForceFinishTrf`) 재사용한다. */
+function commitBagStart() {
+  const next = trfNext();
+  if (!next) return null;
+  const { unit } = next;
+  const w = state.work.trf;
+  const now = Date.now();
+  w.bags[unit] = 'start';
+  const run = (w.runs[unit] = { start: now, at: hhmm(now), chkAt: hhmm(now + CHECK_MIN * MIN), due: now + ALARM_MS, fired: false, chk: null, stop: null });
+  w.ham = null;
+  w.pend = null;
+  // every bag started (or stopped): the 수혈 task is done today (긴급 처리 업무 카드 해소)
+  if (!trfLeft().length) completeTask('trf', hhmm(now), '수혈시작');
+  return { unit, run };
+}
 /**
  * 수행하기 (이중 인증이 끝난 항목) · 고위험수행 이중 확인 완료 → 확인: the next confirmed bag starts now. Only the start
  * time is recorded; its 15분 체크 alarm is set. `push`: from the list (go), else from the double check (replace).
  */
 export function startBag(push = false) {
-  const next = trfNext();
-  if (!next) return toast('혈액백의 혈액번호와 혈액제제 바코드를 먼저 스캔해 주세요.');
-  const { unit } = next;
-  const w = state.work.trf;
-  const now = Date.now();
-  w.bags[unit] = 'start';
-  w.runs[unit] = { start: now, at: hhmm(now), chkAt: hhmm(now + CHECK_MIN * MIN), due: now + ALARM_MS, fired: false, chk: null, stop: null };
-  w.ham = null;
-  w.pend = null;
-  // every bag started (or stopped): the 수혈 task is done today (긴급 처리 업무 카드 해소)
-  if (!trfLeft().length) completeTask('trf', hhmm(now), '수혈시작');
+  const result = commitBagStart();
+  if (!result) return toast('혈액백의 혈액번호와 혈액제제 바코드를 먼저 스캔해 주세요.');
+  const { unit, run } = result;
+  // 공용 수행 버튼으로 이어 처리하는 중이면(2026-12-02 요청, 2차 인증은 한 번만): 단독 완료 화면(trfdone)
+  // 대신, 이 인증으로 같이 확인된 것으로 보는 나머지 업무(투약)를 화면 없이 마저 끝낸 뒤 한 완료 화면에 모은다.
+  const chain = careChainSettle({ label: '수혈', rows: trfBagRows(unit, run) });
+  if (chain) {
+    const rest = chain.rest.map((k) => (k === 'med' ? careForceFinishMed() : null)).filter(Boolean);
+    return go('caredone', { tasks: [...chain.tasks, ...rest] });
+  }
   (push ? go : replace)('trfdone', { result: 'start', unit });
+}
+const trfBagRows = (unit, run) => [
+  ['입력값', `${unit} ${seqOf(unit)}`],
+  ['수행일시', doneAt(run.at)],
+  ['15분 체크', doneAt(run.chkAt)],
+  ['담당자', doneWho(NURSE.label)],
+];
+/** 공용 수행 버튼: 투약의 2차 인증으로 같이 확인된 것으로 보고, 수혈 쪽은 화면 없이 바로 끝낸다(2026-12-02 요청). */
+export function careForceFinishTrf() {
+  const result = commitBagStart();
+  if (!result) return null;
+  return { label: '수혈', rows: trfBagRows(result.unit, result.run) };
 }
 
 /* ---------------- 혈액팩 카드 (완료 · 15분 체크 화면) ---------------- */

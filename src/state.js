@@ -103,6 +103,9 @@ export const state = {
   planTab: 'all', // 금일 처방 플랜 카드 — 전체 | 투약 | 채혈
   detailOpen: { memo: false, plan: false }, // 환자상세 음성간호메모 · 금일 처방 플랜 카드 확장 여부 (2026-12-01 Figma 반영)
   doneInfo: null, // 투약 수행 완료 화면의 '수행 요약' 카드 — administerMed()가 o.now를 비우기 전에 기록 (2026-12-01 Figma 반영)
+  // 공용 수행 버튼이 2차 인증 등 별도 화면이 필요한 업무를 임박순으로 이어 처리할 때 쓰는 대기열 (2026-12-02 요청).
+  // { tasks: 지금까지 모은 [{label, rows}], queue: 아직 처리 안 한 업무 종류('med'|'trf') } — 중이 아니면 null.
+  careChain: null,
 };
 
 // orders · work (채혈·수혈·활력징후) · vitals (임상관찰기록) · memos always belong to the selected patient
@@ -131,6 +134,7 @@ export function selectPatient(id, { force = false } = {}) {
 
 /** Clears the scanned patient/prescription of 채혈 · 수혈 · 활력징후 (keeps their orders). */
 export function resetWork() {
+  state.careChain = null; // 업무를 다시 시작하면 공용 수행 버튼의 이어 처리 대기열도 비운다
   for (const k of ['bld', 'trf']) state.work[k].scan = { patient: false, drug: false };
   const t = state.work.trf;
   t.ham = null;
@@ -185,6 +189,23 @@ export function commitAdministration() {
   if (given) completeTask('med', given);
   state.scan = { patient: true, drug: false };
   state.ham = null;
+}
+
+/**
+ * 공용 수행 버튼의 2차 인증 (2026-12-02 요청, 같은 날 재요청: 2차 인증이 여러 건이어도 한 번만 수행한다) —
+ * 별도 화면이 필요한 업무가 2개(투약·수혈)여도 실제 이중 인증 화면은 임박순으로 가장 먼저인 것 하나만 거치고,
+ * 나머지는 그 인증으로 같이 확인된 것으로 보고 화면 없이 바로 마친다. `careChainStart`로 시작(`rest`는 화면
+ * 없이 마칠 나머지 업무 종류)하고, 그 하나의 인증이 끝나면 `careChainSettle`에 결과를 건네 `rest`를 받는다.
+ */
+export function careChainStart(tasks, rest) {
+  state.careChain = { tasks, rest: [...rest] };
+}
+export function careChainSettle(entry) {
+  const chain = state.careChain;
+  if (!chain) return null;
+  if (entry) chain.tasks.push(entry);
+  state.careChain = null;
+  return chain;
 }
 
 // a dose taken out of this round (o.excl) is neither given nor needs the 고위험 이중 인증

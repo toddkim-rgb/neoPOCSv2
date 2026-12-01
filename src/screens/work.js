@@ -25,6 +25,7 @@ import { patientTitle, PATIENT, NURSE, DEMO_DATE, VITAL_STEP, bloodType, doneAt,
 import { PATIENTS, DEFAULT_PID, patientByCode } from '../patients.js';
 import {
   state, resetWork, selectPatient, completeTask, taskStatus, trfUnits, unitStatus, trfNext, trfLeft, recordVitals, pendingOrders, commitAdministration,
+  careChainStart,
 } from '../state.js';
 import {
   openMedDialog, confirmReset, startCheck, openNoOrders, openScanSim, patientSims, FAIL_SIM, handleMedScan, medBody, administerMed, hamPending,
@@ -967,6 +968,17 @@ function careNeedsScan(k) {
   if (k === 'trf') return trfLeft().length > 0;
   return false;
 }
+/**
+ * 공용 스캔 버튼이 지금 우선 채워야 할 업무인지 — 수혈은 혈액팩이 많아(최대 8개) '스캔이 남음'이 한참
+ * 유지되는데, 바로 수행할 혈액팩(ok)이 이미 하나 생겼으면 더 이상 급하지 않다. 그 상태에서도 계속 수혈만
+ * 채워 아직 한 번도 스캔 안 한 투약이 영영 공용 버튼 차례를 못 받는 문제를 막는다(2026-12-02 요청) — 채혈은
+ * 금방 끝나는 업무라 그대로(시작했으면 끝까지) 우선한다.
+ */
+function careScanPriority(k) {
+  if (k === 'med') return !state.scan.drug;
+  if (k === 'trf') return !trfUnits().some(({ unit }) => unitStatus(unit) === 'ok');
+  return true; // bld: 짧게 끝나는 업무라 시작했으면 끝까지 그대로 우선한다
+}
 /** 그 업무에서 다음에 스캔할 기본 바코드 (업무별 '스캔' 버튼이 평소 읽는 것과 같다). */
 function careScanCode(k) {
   if (k === 'med') return firstOrder().code;
@@ -982,34 +994,34 @@ function careScanSims(kinds) {
   items.push(FAIL_SIM);
   return items;
 }
-/** 열린 업무 중 하나라도 스캔이 남아 있으면 공용 스캔 버튼을, 모두 스캔을 마쳤으면 아무것도 보여주지 않는다. */
-function careScanButton(kinds) {
-  if (!kinds.some(careNeedsScan)) return '';
-  return `<div class="sticky-foot">${button('바코드 스캔', 'care-scan', { long: 'care-scan-sim' })}</div>`;
-}
-
 /**
- * 공용 수행 버튼 (2026-12-01 요청): 투약/채혈/수혈 중 2개 이상이 "지금 바로" 수행 가능한 상태로 동시에 준비되면,
- * 업무마다 수행 버튼(채혈 확인 · 투약수행 · 확인)을 따로 두지 않고 하나로 합쳐 한 번에 처리한다. 고위험약물 2차
- * 인증이나 수혈 이중 확인처럼 별도 화면으로 넘어가야 하는 업무는 "지금 바로"가 아니므로 포함하지 않고, 그
- * 업무는 지금처럼 자기 버튼(2차 인증 · 수행하기)을 그대로 보여준다 — 그래서 2개 미만이면 합치지 않는다.
+ * 공용 수행 버튼 (2026-12-01 요청, 2026-12-02 요청으로 두 차례 범위 확장): 지금 뭔가 할 수 있는 업무가 하나라도
+ * 있으면("준비됨") 몇 개든 '수행하기' 버튼 하나로 받는다. 그중 "지금 바로"(별도 화면 없이) 끝낼 수 있는 것은
+ * 한 번에 조용히 처리하고, 고위험약물 2차 인증·수혈 다음 혈액팩 수행하기처럼 별도 화면이 필요한 것은 순서대로
+ * (임박순) 하나씩 이어서 처리한다 — 전부 끝나면 한 완료 화면(caredone)에 모아 보여준다(순서도 반영).
  */
 function careBatchReady(k) {
   if (k === 'med') return state.scan.drug && pendingOrders().length > 0 && !hamPending();
   if (k === 'bld') return state.work.bld.orders.length > 0 && bloodLeft().length === 0;
-  // 수혈: 더 수행할 혈액팩이 없어 '확인'만 누르면 되는 경우만 — 이중 확인이 필요한 수행하기는 포함하지 않는다.
+  // 수혈: 더 수행할 혈액팩이 없어 '확인'만 누르면 되는 경우만 — 이중 확인이 필요한 수행하기는 따로(careReady) 다룬다.
   if (k === 'trf') return state.work.trf.orders.length > 0 && !trfLeft().length;
   return false;
 }
-const CARE_BATCH_LABEL = { med: '투약수행', bld: '채혈 확인', trf: '확인' };
-/** 합쳐질 업무가 2개 미만이면(0 또는 1) 합치지 않는다 — 그때는 그 업무 혼자 자기 버튼을 그대로 쓴다. */
-const careBatchKinds = (kinds) => kinds.filter(careBatchReady);
-function careBatchButton(batch) {
-  if (batch.length < 2) return '';
-  const label = batch.map((k) => CARE_BATCH_LABEL[k]).join(' · ');
-  return `<div class="sticky-foot">${button(label, 'care-perform', { cta: true })}</div>`;
+/** "준비됨" 전체 — 지금 바로 끝나는 것(careBatchReady)과 별도 화면이 필요한 것(2차 인증·수행하기)을 합친 범위. */
+function careReady(k) {
+  if (k === 'med') return state.scan.drug && pendingOrders().length > 0;
+  if (k === 'trf') return state.work.trf.orders.length > 0 && (!trfLeft().length || !!trfNext());
+  return careBatchReady(k);
 }
-/** 공용 수행 버튼 한 번으로 각 업무를 조용히 마치고(완료 화면으로 튀지 않고), 결과를 모아 한 완료 화면에 보여준다. */
+/** care3 하단 공용 영역: 스캔 버튼과 수행 버튼, 최대 둘만 둔다(2026-12-02 요청). */
+function careFoot(kinds) {
+  const scanBtn = kinds.some(careNeedsScan) ? button('바코드 스캔', 'care-scan', { long: 'care-scan-sim' }) : '';
+  const performBtn = kinds.some(careReady) ? button('수행하기', 'care-perform', { cta: true }) : '';
+  const pieces = [scanBtn, performBtn].filter(Boolean);
+  if (!pieces.length) return '';
+  return `<div class="sticky-foot${pieces.length === 2 ? ' two-btns' : ''}">${pieces.join('')}</div>`;
+}
+/** 공용 수행 버튼으로 "지금 바로" 끝낼 수 있는 업무들을 조용히 마치고(완료 화면으로 튀지 않고), 결과를 모은다. */
 function carePerformBatch(batch) {
   const tasks = [];
   for (const k of batch) {
@@ -1140,18 +1152,15 @@ register('care3', {
         </div>
         <div class="screen-foot">${button('확인', 'care-done')}</div>`;
     }
-    // 업무가 2개 이상 함께 열려 있으면 업무마다 스캔 버튼을 두지 않고 공용 스캔 버튼 하나만 둔다(2026-11-30 요청).
+    // 업무가 2개 이상 함께 열려 있으면 업무마다 스캔·수행 버튼을 두지 않고 하단 공용 영역 하나로 모은다
+    // (2026-11-30·2026-12-02 요청) — 1개뿐이면 지금처럼 그 업무 혼자 자기 버튼을 그대로 쓴다.
     const shared = kinds.length > 1;
-    // 2개 이상이 동시에 "지금 바로" 수행 가능하면 수행 버튼도 하나로 합친다(2026-12-01 요청).
-    const batch = shared ? careBatchKinds(kinds) : [];
-    const hidePerform = batch.length >= 2;
-    const body = kinds.map((k) => CARE_SECTION[k](shared, hidePerform && batch.includes(k))).join('');
+    const body = kinds.map((k) => CARE_SECTION[k](shared, shared)).join('');
     return `${hdr}${resetBar()}
       <div class="screen-body scroll task-w">
         <div class="task-top">${aiBarButton()}${patientCard({ prn, confirmed: true })}</div>
         ${body}
-        ${shared ? careScanButton(kinds) : ''}
-        ${hidePerform ? careBatchButton(batch) : ''}
+        ${shared ? careFoot(kinds) : ''}
       </div>`;
   },
   actions: {
@@ -1167,18 +1176,28 @@ register('care3', {
     'scan-sim-patient': () => openScanSim([...patientSims(), FAIL_SIM], handleCareScan),
     // 업무 2개 이상이 함께 열렸을 때 쓰는 공용 스캔 버튼 — 스캔된 바코드로 handleCareScan이 알맞은 업무로 넘긴다.
     'care-scan': () => {
-      const kind = careSections().filter(careNeedsScan)[0];
+      const needy = careSections().filter(careNeedsScan);
+      const kind = needy.find(careScanPriority) || needy[0];
       if (!kind) return;
       const code = careScanCode(kind);
       if (!code) return toast('확인할 혈액백이 없습니다.');
       handleCareScan(code);
     },
     'care-scan-sim': () => openScanSim(careScanSims(careSections()), handleCareScan),
-    // 공용 수행 버튼 (2026-12-01 요청): "지금 바로" 수행 가능한 업무를 한 번에 마치고, 결과를 한 완료 화면에 모아 보여준다.
+    // 공용 수행 버튼 (2026-12-01 요청, 2026-12-02 요청으로 1개뿐이어도 적용): "지금 바로" 수행 가능한 업무를
+    // 한 번에 마치고, 결과를 한 완료 화면에 모아 보여준다.
+    // 공용 수행 버튼 (2026-12-02 요청: 순서도 반영, 같은 날 재요청으로 2차 인증은 몇 건이든 한 번만 수행):
+    // 지금 바로 끝나는 업무는 한 번에 조용히 처리하고, 별도 화면(2차 인증)이 필요한 업무가 있으면 임박순으로
+    // 가장 먼저인 것 하나만 실제로 거치며, 나머지는 그 인증으로 같이 확인된 것으로 보고 화면 없이 바로 마친다.
     'care-perform': () => {
-      const batch = careBatchKinds(careSections());
-      if (batch.length < 2) return;
-      go('caredone', { tasks: carePerformBatch(batch) });
+      const ready = careSections().filter(careReady);
+      if (!ready.length) return;
+      const instant = ready.filter(careBatchReady);
+      const needsAuth = ready.filter((k) => !careBatchReady(k));
+      const tasks = instant.length ? carePerformBatch(instant) : [];
+      if (!needsAuth.length) return go('caredone', { tasks });
+      careChainStart(tasks, needsAuth.slice(1));
+      startCheck(needsAuth[0]);
     },
     voice: () => {
       if (!state.care3Scanned) return toast('환자 팔찌 스캔 후 음성간호메모를 진행할 수 있습니다.');

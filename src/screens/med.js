@@ -14,11 +14,11 @@ import { patientTitle, PATIENT, NURSE, NURSE2, TIME_SLOTS, STATUS_OPTIONS, HAM_C
 import { PATIENTS, patientByCode, fullName } from '../patients.js';
 import {
   state, resetPatient, resetWork, newHamCheck, commitAdministration, highAlertOrders, pendingOrders, excludedOrders, selectPatient, TASK_LABEL,
-  trfUnits, trfNext,
+  trfUnits, trfNext, careChainSettle,
 } from '../state.js';
 import { closeSwipes } from '../swipe.js';
 import { feedback } from '../feedback.js';
-import { startBag } from './transfuse.js';
+import { startBag, careForceFinishTrf } from './transfuse.js';
 import { openPhotoSheet } from './vitals.js';
 
 /* ---------------- scan simulation ---------------- */
@@ -117,9 +117,29 @@ export function administerMed() {
   // 수행 완료 화면의 '수행 요약' 카드 (2026-12-01 Figma 반영): commitAdministration()이 o.now를 비우기 전에 기록해 둔다.
   const given = pendingOrders();
   state.doneInfo = { input: given.map((o) => o.name).join(', '), time: given[0].now.time, who: given[0].now.who };
+  const rows = [['입력값', state.doneInfo.input], ['수행일시', doneAt(state.doneInfo.time)], ['담당자', doneWho(state.doneInfo.who)]];
   commitAdministration();
+  // 공용 수행 버튼으로 이어 처리하는 중이면(2026-12-02 요청, 2차 인증은 한 번만): 바로 완료 화면으로 가지
+  // 않고, 이 인증으로 같이 확인된 것으로 보는 나머지 업무(수혈)를 화면 없이 마저 끝낸 뒤 한 완료 화면에 모은다.
+  const chain = careChainSettle({ label: '투약', rows });
+  if (chain) {
+    const rest = chain.rest.map((k) => (k === 'trf' ? careForceFinishTrf() : null)).filter(Boolean);
+    return go('caredone', { tasks: [...chain.tasks, ...rest] });
+  }
   go('done');
   if (excl) toast(`제외한 ${excl}건은 미투약 사유로 기록되었습니다.`);
+}
+/** 공용 수행 버튼: 수혈의 2차 인증으로 같이 확인된 것으로 보고, 투약 쪽은 화면 없이 바로 끝낸다(2026-12-02 요청). */
+export function careForceFinishMed() {
+  if (!pendingOrders().length) return null;
+  const given = pendingOrders();
+  const rows = [
+    ['입력값', given.map((o) => o.name).join(', ')],
+    ['수행일시', doneAt(given[0]?.now?.time)],
+    ['담당자', doneWho(given[0]?.now?.who)],
+  ];
+  commitAdministration();
+  return { label: '투약', rows };
 }
 
 /**
@@ -615,7 +635,11 @@ register('ham', {
       <div class="screen-foot">${button('확인', 'next')}</div>`;
   },
   actions: {
-    'hdr-close': (t, { kind = 'med' }) => backTo(CHECK[kind].back()),
+    // 공용 수행 버튼의 이어 처리 중간에 나가면(2026-12-02 요청) 대기열을 비운다 — 남은 업무는 다시 눌러 처리.
+    'hdr-close': (t, { kind = 'med' }) => {
+      state.careChain = null;
+      backTo(CHECK[kind].back());
+    },
     next: (t, { step, kind = 'med' }) => {
       const c = CHECK[kind];
       const ham = c.get();

@@ -85,16 +85,26 @@ function memoContent(m) {
     </div>`;
 }
 
-/** 평면 목록(수행별 · 병동라운딩)의 카드 — 유형명을 묶어주는 그룹이 없어 카드마다 유형명을 보여준다. */
+/**
+ * 평면 목록(수행별 · 병동라운딩)의 카드 — 항목이 1건씩이라 묶을 그룹은 없지만, '전체' 탭과 같은 2줄 머리
+ * (유형명+확인상태 / 날짜+확인상태)를 그대로 써서 스타일을 통일한다(2026-12-02 요청, '전체' 탭 기준). 접고
+ * 펼 그룹이 아니므로 버튼이 아닌 고정 행이고 꺽쇠도 없다.
+ */
 function memoCard(m) {
+  const st = m.reviewed ? chip('확인완료', 'green') : chip('확인대기', 'purple');
   return `
-    <section class="memo-card">
-      <div class="memo-head">
-        <span class="l"><i class="gdot" style="background:${m.color}"></i><b>${esc(m.type)}</b><span class="at">${esc(m.at)}</span></span>
-        ${m.reviewed ? chip('확인완료', 'green') : chip('확인대기', 'purple')}
+    <div class="memo-group">
+      <div class="memo-group-head">
+        <span class="l"><i class="gdot" style="background:${m.color}"></i><b>${esc(m.type)}</b></span>
+        <span class="r">${st}</span>
       </div>
-      ${memoContent(m)}
-    </section>`;
+      <div class="memo-group-body">
+        <div class="memo-entry">
+          <div class="memo-entry-head"><span class="at">${esc(m.at)}</span>${st}</div>
+          ${memoContent(m)}
+        </div>
+      </div>
+    </div>`;
 }
 
 /**

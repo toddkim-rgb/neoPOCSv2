@@ -331,10 +331,6 @@ html.night .set-stat:active {
   background: #222935;
 }
 /* screens.css */
-html.night .memo-card {
-  background: var(--n-card);
-}
-/* screens.css */
 html.night .memo-group {
   background: var(--n-card);
 }
