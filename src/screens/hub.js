@@ -40,27 +40,25 @@ function vitalCard(u) {
 const CARE_KINDS = ['med', 'bld', 'trf'];
 
 /**
- * 투약/채혈/수혈 긴급 카드: 같은 환자의 여러 건도 한 장으로 합쳐 보여준다. 실제로 처리할 수 있는 업무 종류가
- * 1개뿐이면 지금까지처럼 그 업무로 바로 들어가고(data-go=그 menu), 2개 이상이면 care3(통합 화면)로 들어가 한
- * 화면에서 같이 처리한다(data-go='care3'). 알림이 울린 건수(`care.length`)가 아니라 실제 오더 상태
- * (`taskStatus`)로 판단한다 — 예를 들어 투약만 경과 알림이 울렸어도 채혈이 따로 대기 중이면 함께 들어간다
- * (2026-12-02 요청).
+ * 투약/채혈/수혈 긴급 카드: 같은 환자의 여러 건도 한 장으로 합쳐 보여준다. 담당환자(MY환자) · 업무메뉴 진입과
+ * 똑같이 항상 care3(통합 화면)로 들어간다(2026-12-02 요청: 세 진입점의 프로세스를 통일) — 준비된 업무가
+ * 1개뿐이어도 care3 화면이 알아서 그 업무 하나만 보여준다. 칩의 '외 N건'은 알림이 울린 건수가 아니라 실제
+ * 오더 상태(`taskStatus`)로 센다 — 투약만 경과 알림이 울렸어도 채혈이 따로 대기 중이면 '외 1건'으로 보여준다.
  */
 function careCard(care) {
   const [lead] = care;
   const p = patientById(lead.pid);
   const text = lead.chip(state.settings.alarms[lead.menu].min);
   const workable = CARE_KINDS.filter((k) => taskStatus(k, p.id).ok).length;
-  const multi = workable > 1;
   return `
-        <button class="ucard" data-act="urgent" data-go="${multi ? 'care3' : lead.menu}" data-pid="${p.id}">
+        <button class="ucard" data-act="urgent" data-go="care3" data-pid="${p.id}">
           <span class="ucard-task"><img class="ucard-ico" src="${asset3d(lead.icon)}" alt=""><span class="ucard-tname">${CARE_LABEL}</span></span>
           <span class="ucard-body">
             <span class="ucard-name">${esc(fullName(p))}</span>
             ${meta([p.bed, p.detail])}
             <span class="ucard-dx">${esc(p.dx)}</span>
           </span>
-          ${chip(multi ? `${text} 외 ${workable - 1}건` : text, lead.tone)}
+          ${chip(workable > 1 ? `${text} 외 ${workable - 1}건` : text, lead.tone)}
         </button>`;
 }
 
