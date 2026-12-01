@@ -211,6 +211,44 @@ html.shot .screen {
   color: var(--c-text);
   white-space: pre-line;
 }
+.status.no-icon {
+  padding-top: 40px;
+}
+.status.no-icon .status-title {
+  margin-top: 0;
+}
+
+/* 수행 완료 화면의 환자 요약 · 수행 요약 카드 (2026-12-01 Figma 반영) */
+.done-body {
+  gap: 10px;
+}
+.done-body > * {
+  flex: 0 0 auto;
+}
+.done-pcard,
+.done-tcard {
+  cursor: pointer;
+}
+.done-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--c-slate);
+}
+.done-meta i {
+  width: 1px;
+  height: 10px;
+  background: var(--c-line);
+}
+/* 투약/채혈/수혈 한 번에 수행(2026-12-01 요청): 수행 요약 카드가 여러 장일 때 어느 업무인지 구분하는 작은 제목 */
+.done-task-label {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-slate);
+}
 
 /* ---------- badges / chips / tags ---------- */
 .badge {

@@ -11,7 +11,6 @@ import './screens/hub.js';
 import './screens/med.js';
 import './screens/voice.js';
 import './screens/detail.js';
-import './screens/plan.js';
 import './screens/vitals.js';
 import './screens/work.js';
 import './screens/nav.js';
@@ -236,7 +235,6 @@ function startShot(name) {
       });
   }
   if (p.open) state.scriptOpen.detail = [true, false];
-  if (p.vhist) state.vhistOpen = true; // 환자 상세 · 임상관찰기록 상세보기
   // common-voice-02 'Stroke Active': script open, summary and script edited
   if (p.script === '1') {
     Object.assign(state.voice, { sumActive: true, scriptEdited: true });

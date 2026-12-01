@@ -2,17 +2,18 @@
 // Shows the selected patient (PATIENT); AI 음성간호메모 = memos saved in this session first, then the patient's EMR history.
 // 멀티미디어 (2026-11-23): the AI camera's 사진 기록 (주입 펌프 · 환부 · 기타) and the 사진 · 동영상 · 음성기록 added
 // with '+ 추가' (media.js, this patient: no wristband scan), newest first; a tapped item opens with its memo.
-// 임상관찰기록 (2026-11-23): 최종 측정 6칸; '직전 기록 보기' shows the same 6 cells with each item's previous
-// measurement within 24 hours (the small history table was removed: too small to read on the PDA).
+// 임상관찰기록 (2026-11-30 Figma 반영): 항목별 한 줄(값 + 미니 트렌드 + 정상/주의/경고 배지) 목록.
 import { register, go, pop, rerender } from '../router.js';
 import { confirmReset } from './med.js';
-import { header, aiBarButton, esc, patientName } from '../ui.js';
+import { header, aiBarButton, AI_BAR_ACTIONS, esc, patientName } from '../ui.js';
 import { icon } from '../icons.js';
 import { PATIENT, ALLERGY_KO, INFECTION_KO, PRN_CATALOG } from '../data.js';
 import { state } from '../state.js';
-import { flagOf } from './vitals.js';
 import { photoRow } from './photo.js';
 import { mediaRow, openMediaList, openMediaViewer } from './media.js';
+import { chip, memoTabsRow, memoBody, MEMO_ACTIONS } from './memos.js';
+import { openPhotoSheet } from './vitals.js';
+import { planTabsRow, planBody, planMeds, planBld, PLAN_ACTIONS } from './plan.js';
 
 // 환자 기본정보 + 환자상세를 한 카드로 (2026-11-27 요청: 상세정보 · 병상정보가 두 군데 중복 출력되던 것을 합침;
 // 2026-11-30 Figma 반영: 진료상세까지 한 카드로 더 합침)
@@ -39,9 +40,8 @@ const prnCard = () => `
 const measuredAt = () => state.vitals.items[0]?.at || state.vitals.time;
 
 /**
- * 활력징후 트렌드 (환자 상세 '트렌드 보기', 2026-11-27 요청): '직전 기록'(24시간 전 값만) 대신 지난 3일 그래프.
- * 라이브러리 없이 손으로 그리는 작은 꺾은선(SVG) — state.pt[pid].vhist(과거 3일, 오래된 순 아님: 최신이 앞)를 뒤집고
- * 맨 끝에 지금 값을 더해 '오래된 → 최신' 순서로 만든다.
+ * 활력징후 행의 미니 트렌드(SVG, 2026-11-30 Figma 반영): state.pt[pid].vhist(과거 3일, 최신이 앞)를 뒤집고
+ * 맨 끝에 지금 값을 더해 '오래된 → 최신' 순서로 만든다. 라이브러리 없이 손으로 그리는 작은 꺾은선.
  */
 function trendSeries(k) {
   const hist = [...state.pt[state.pid].vhist].reverse();
@@ -77,28 +77,6 @@ function vitalRow(v) {
       ${has ? `<span class="vflag ${flag || 'ok'}">${flag === 'danger' ? '경고' : flag === 'warn' ? '주의' : '정상'}</span>` : ''}
     </div>`;
 }
-function trendCard() {
-  const cells = state.vitals.items
-    .map((i) => {
-      const pts = trendSeries(i.k);
-      const last = pts[pts.length - 1];
-      const flag = last ? flagOf(i.k, String(last.v)) : '';
-      const range = pts.length ? `${Math.min(...pts.map((p) => p.v))}–${Math.max(...pts.map((p) => p.v))} ${i.unit}` : '데이터 없음';
-      return `
-      <div class="vcell trend-cell">
-        <div class="vcell-top"><span class="vk">${i.k}</span>${flag ? `<span class="vflag ${flag}">${flag === 'danger' ? '경고' : '주의'}</span>` : ''}</div>
-        ${sparkline(pts)}
-        <p class="trend-range">${esc(range)}</p>
-      </div>`;
-    })
-    .join('');
-  return `
-    <div class="vprev trend">
-      <div class="vprev-head"><span class="vprev-title">활력징후 트렌드</span><small>최근 3일</small></div>
-      <div class="vgrid prev">${cells}</div>
-    </div>`;
-}
-
 // 약물이상반응 · 감염정보 pill에 한글 표기를 덧붙인다 (2026-11-30 Figma 반영).
 const pills = (items, ko = {}) =>
   items.length
@@ -119,26 +97,37 @@ function mediaCard() {
       </section>`;
 }
 
-/** 음성간호메모 · 금일 처방 플랜 요약 줄 (2026-11-30 Figma 반영): 환자상세에서는 건수만 보여주고, 누르면 전체화면(탭 포함)으로 이동. */
-function memoLinkRow() {
+/**
+ * 음성간호메모 · 금일 처방 플랜 카드 (2026-12-01 Figma 반영): 새 화면으로 이동하지 않고, 머리를 누르면
+ * 같은 카드가 그 자리에서 펼쳐져 탭 + 목록을 보여준다(음성간호메모 메인에서 들어오는 vpatient 화면과 렌더 조각을 공유).
+ */
+function memoSection() {
   const total = state.memos.length;
   const pending = state.memos.filter((m) => !m.reviewed).length;
+  const open = state.detailOpen.memo;
+  const tab = state.memoTab;
   return `
     <section class="dcard">
-      <button class="dcard-head" data-act="open-memo">
+      <button class="dcard-head" data-act="toggle-memo" aria-expanded="${open}">
         <span class="l"><h3 class="dcard-title">음성간호메모<small>총 ${total}건</small></h3></span>
-        <span class="r">${pending ? `<span class="gchip purple"><span>확인대기 ${pending}건</span></span>` : ''}<span class="chev">${icon.chevronRight}</span></span>
+        <span class="r">${pending ? chip(`확인대기 ${pending}건`, 'purple') : ''}<span class="chev">${open ? icon.arrowUp : icon.arrowDown}</span></span>
       </button>
+      ${open ? `${memoTabsRow(tab)}${memoBody(tab)}` : ''}
     </section>`;
 }
-function planLinkRow() {
-  const total = state.orders.filter((o) => !o.prn).length + state.work.bld.orders.length;
+function planSection() {
+  const meds = planMeds();
+  const bld = planBld();
+  const total = meds.length + bld.length;
+  const open = state.detailOpen.plan;
+  const tab = state.planTab;
   return `
     <section class="dcard">
-      <button class="dcard-head" data-act="open-plan">
-        <span class="l"><h3 class="dcard-title">금일 처방 플랜<small>총 ${total}건</small></h3></span>
-        <span class="chev">${icon.chevronRight}</span>
+      <button class="dcard-head" data-act="toggle-plan" aria-expanded="${open}">
+        <h3 class="dcard-title">금일 처방 플랜<small>총 ${total}건</small></h3>
+        <span class="chev">${open ? icon.arrowUp : icon.arrowDown}</span>
       </button>
+      ${open ? `${planTabsRow(tab)}${planBody(tab, meds, bld)}` : ''}
     </section>`;
 }
 
@@ -163,34 +152,36 @@ register('detail', {
       <section class="dcard vitals">
         <div class="dcard-head"><h3 class="dcard-title">활력징후</h3>${abnormal ? `<span class="gchip green"><span>이상징후 ${abnormal}건</span></span>` : ''}</div>
         <div class="vrow-list">${state.vitals.items.map(vitalRow).join('')}</div>
-        <p class="dcard-meta vmeta">${icon.alarmOutline}<b>${measuredAt()}</b><i></i>${state.vitals.who}</p>
-        ${state.vhistOpen ? trendCard() : ''}
-        <button class="vhist-toggle" data-act="vitals-more" aria-expanded="${state.vhistOpen}">${
-          state.vhistOpen ? '트렌드 접기' : '트렌드 보기'
-        }<span class="chev">${state.vhistOpen ? icon.arrowUp : icon.arrowDown}</span></button>
+        <p class="dcard-meta vmeta"><span>${measuredAt()}</span><span>${state.vitals.who}</span></p>
       </section>
       ${mediaCard()}
-      ${memoLinkRow()}
-      ${planLinkRow()}
+      ${memoSection()}
+      ${planSection()}
     </div>`;
   },
   actions: {
+    ...AI_BAR_ACTIONS,
     'hdr-back': () => pop(),
     'hdr-menu': () => confirmReset('menu'),
     voice: () => {
       state.voice.origin = 'detail';
       go('voice', { step: 'record' });
     },
-    // 임상관찰기록: 기본 = 최종 측정 · 트렌드 보기 = 항목별 과거 3일 그래프
-    'vitals-more': () => {
-      state.vhistOpen = !state.vhistOpen;
-      rerender();
-    },
+    'ai-scan': () => go('qscan'),
+    'ai-photo': () => openPhotoSheet(),
     // 멀티미디어: 카드 머리 → 상세화면(mlist, 전체 목록 + 추가) · 항목 보기 / 메모 수정 / 삭제는 그대로 여기서도 가능
     'media-list': () => openMediaList(),
     'media-open': (t) => openMediaViewer(t.dataset.id),
-    // 음성간호메모 · 금일 처방 플랜: 카드 머리 → 전체화면(탭 포함, 2026-11-30 Figma 반영)
-    'open-memo': () => go('vpatient'),
-    'open-plan': () => go('plan'),
+    // 음성간호메모 · 금일 처방 플랜: 카드 머리 → 그 자리에서 펼침/접힘 (2026-12-01 Figma 반영, 새 화면 아님)
+    'toggle-memo': () => {
+      state.detailOpen.memo = !state.detailOpen.memo;
+      rerender();
+    },
+    'toggle-plan': () => {
+      state.detailOpen.plan = !state.detailOpen.plan;
+      rerender();
+    },
+    ...MEMO_ACTIONS,
+    ...PLAN_ACTIONS,
   },
 });

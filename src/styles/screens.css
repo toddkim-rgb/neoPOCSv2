@@ -524,26 +524,90 @@ html.shot .ai-chips {
   gap: 6px;
   height: 48px;
 }
-/* 업무 화면 상단의 AI 커맨드바 버튼 (2026-11-30 Figma neo-vital-task-01 활성화 반영): .ai-bar 모양을 그대로 쓰되
-   실제 입력 칸이 아니라 버튼 하나 — 눌리면 음성간호메모로 들어간다. */
+/* 업무 화면 상단의 AI 커맨드바 버튼 (2026-11-30 Figma neo-vital-task-01 활성화 반영). 2026-12-01 Figma
+   '커맨드바 동작 예시' 반영: 기본은 그라데이션 알약 버튼(.ai-cta)이고, 누르면 흰 입력창 바(.ai-bar-btn) 모양으로
+   바뀌면서 그 아래 바로가기 3종이 펼쳐진다 — 같은 자리에서 서로 크로스페이드(.ai-cta-stack이 두 모양을 포갠다). */
+.ai-wrap {
+  display: flex;
+  flex-direction: column;
+}
+.ai-cta-stack {
+  position: relative;
+  height: 48px;
+}
+.ai-cta,
 .ai-bar-btn {
+  position: absolute;
+  inset: 0;
   width: 100%;
   border: 0;
-  padding: 0;
-  background: none;
   text-align: left;
   cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.ai-bar-btn {
+  padding: 0;
+  background: none;
+  opacity: 0;
+  transform: scale(0.97);
+  pointer-events: none;
+}
+.ai-wrap.active .ai-cta {
+  opacity: 0;
+  transform: scale(0.97);
+  pointer-events: none;
+}
+/* 알약 버튼의 그라데이션이 오른쪽으로 자연스럽게 흐르는 애니메이션 (2026-12-01 요청) */
+.ai-cta {
+  background: linear-gradient(90deg, var(--c-blue) 0%, var(--c-blue-deep) 50%, var(--c-blue) 100%);
+  background-size: 200% 100%;
+  animation: ai-cta-slide 3s linear infinite;
+}
+@keyframes ai-cta-slide {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+html.shot .ai-cta {
+  animation: none;
+}
+.ai-wrap.active .ai-bar-btn {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+html.shot .ai-cta,
+html.shot .ai-bar-btn {
+  transition: none;
 }
 .ai-input-ph {
   display: flex;
   align-items: center;
   color: var(--c-gray);
 }
-/* 활력징후 AI 커맨드바 아래 바로가기 3종 */
+/* 바로가기 3종(음성간호메모 · 사진/환자모니터 · 스캔하기): 기본은 접힘, 커맨드바를 누르면 펼쳐진다 */
 .vai-quick {
   display: flex;
   gap: 8px;
   width: 100%;
+  max-height: 0;
+  margin-top: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: max-height 0.22s ease, opacity 0.18s ease, margin-top 0.22s ease;
+}
+.vai-quick.open {
+  max-height: 44px;
+  margin-top: 10px;
+  opacity: 1;
+  pointer-events: auto;
+}
+html.shot .vai-quick {
+  transition: none;
 }
 .vai-chip {
   height: 36px;
@@ -625,7 +689,7 @@ html.shot .ai-chips {
 }
 @keyframes listen {
   50% {
-    box-shadow: 0 0 0 8px rgba(101, 189, 233, 0.25);
+    box-shadow: 0 0 0 8px var(--grad-glow);
   }
 }
 @keyframes wave {
@@ -1226,14 +1290,12 @@ html.shot .wave i {
   width: 20px;
   height: 20px;
 }
+/* 시간별 대화 스크립트 (2026-12-01 요청): 말풍선 색(보라) 없이 이름·시각 아래 평문으로 — 간호사/환자 구분 없이 동일하게. */
 .chat {
   margin-top: 10px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--c-white);
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 16px;
 }
 .chat-who {
   font-size: 12px;
@@ -1245,24 +1307,9 @@ html.shot .wave i {
   font-weight: 500;
   color: var(--c-gray);
 }
-.chat-line.me .chat-who {
-  text-align: right;
-}
-.bubble {
-  margin-top: 9px;
-  padding: 12px 12px;
-  border-radius: 12px 0 12px 12px;
-  background: #592ac5;
-  color: var(--c-white);
-  font-size: 14px;
-  line-height: 18px;
-  text-align: right;
-}
+.bubble,
 .plain {
   margin-top: 6px;
-  padding: 14px 12px 10px;
-  border-radius: 0 12px 12px 12px;
-  background: var(--c-white);
   font-size: 14px;
   line-height: 18px;
   color: var(--c-text);
@@ -1312,79 +1359,11 @@ html.shot .wave i {
   margin-top: 8px;
 }
 .drow .k {
+  flex: 0 0 auto;
+  margin-right: 8px;
   color: var(--c-gray);
 }
-/* 임상관찰기록 상세보기 */
-.vhist-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  height: 34px;
-  margin-top: 10px;
-  border: 1px solid var(--c-line);
-  border-radius: 8px;
-  background: var(--c-white);
-  font-size: 14px;
-  line-height: 16px;
-  color: var(--c-slate);
-}
-.vhist-toggle .chev {
-  width: 18px;
-  height: 18px;
-  color: var(--c-gray);
-}
-/* 직전 기록: the same 6 cells as the latest record, each item's previous measurement within 24 hours */
-.vprev {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--c-line);
-}
-.vprev-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0 4px 8px;
-  font-size: 14px;
-  line-height: 16px;
-  color: var(--c-slate);
-}
-.vprev-title {
-  font-size: 16px;
-  line-height: 18px;
-  font-weight: 700;
-  color: var(--c-text);
-}
-.vprev-head small {
-  font-size: 13px;
-  color: var(--c-gray);
-}
-.vgrid.prev .vcell {
-  background: #f4f6f9;
-  min-height: 78px; /* every cell shows its own 날짜·시각 now (2026-11-24): back to the taller size */
-}
-/* 활력징후 트렌드 (지난 3일, 2026-11-27 요청): 라이브러리 없는 손그림 꺾은선 */
-.trend-svg {
-  display: block;
-  width: 100%;
-  height: 34px;
-  margin-top: 4px;
-}
-.trend-svg polyline {
-  stroke: var(--c-blue-deep);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.trend-svg circle {
-  fill: var(--c-blue-deep);
-}
-.trend-range {
-  margin-top: 2px;
-  font-size: 11px;
-  line-height: 13px;
-  color: var(--c-gray);
+.drow > span:last-child {
   text-align: right;
 }
 /* 환자상세 '활력징후' 한 줄 목록 (2026-11-30 Figma 반영): 항목마다 이름·시각 + 값 + 미니 그래프 + 정상/주의/경고 */
@@ -1517,26 +1496,11 @@ html.shot .wave i {
 .dcard.vitals {
   padding: 11px 12px 12px;
 }
-/* 측정 일시 · 측정자, once for the whole record */
+/* 측정 일시 · 측정자, once for the whole record (2026-12-01 Figma 반영: 아이콘·굵게 없이 좌우 배치) */
 .vmeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.vmeta svg {
-  width: 14px;
-  height: 14px;
-  color: var(--c-blue-deep);
-}
-.vmeta b {
-  font-weight: 700;
-  color: var(--c-text);
-  font-variant-numeric: tabular-nums;
-}
-.vmeta i {
-  width: 1px;
-  height: 10px;
-  background: var(--c-line);
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
 }
 .vitals .dcard-head {
   height: 18px;
@@ -1544,23 +1508,6 @@ html.shot .wave i {
 }
 .vitals .dcard-title {
   margin-bottom: 0;
-}
-.vgrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-.vcell {
-  min-height: 61px; /* 측정 시간 is in the card head now (was 78px with a time line in every cell) */
-  padding: 8px;
-  border-radius: 8px;
-  background: var(--c-white);
-}
-.vcell-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 18px;
 }
 .vk {
   font-size: 13px;
@@ -1582,12 +1529,6 @@ html.shot .wave i {
   background: var(--c-warn-chip);
   color: var(--c-warn);
 }
-.vcell-mid {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 5px;
-}
 .vv {
   font-size: 19px;
   line-height: 22px;
@@ -1601,12 +1542,6 @@ html.shot .wave i {
   color: var(--c-warn);
 }
 .vu {
-  font-size: 12px;
-  line-height: 13px;
-  color: var(--c-gray);
-}
-.vat {
-  margin-top: 3px;
   font-size: 12px;
   line-height: 13px;
   color: var(--c-gray);
@@ -2354,6 +2289,7 @@ html.shot .cam-sway {
   --grad-cta: linear-gradient(90deg, #b2e06f 0%, #33ae8e 100%);
   --c-blue: #8fd27f;
   --c-blue-deep: #33ae8e;
+  --grad-glow: rgba(142, 210, 127, 0.3);
 }
 #root[data-bg='green'] .gtext {
   background: var(--grad);
@@ -3229,7 +3165,17 @@ html.shot .cam-sway {
   margin-left: 4px;
   color: var(--c-gray);
 }
-/* 음성간호메모 상세 '전체' 탭: type별 접고 펼 수 있는 그룹 (2026-11-30 Figma 반영) */
+/*
+ * 음성간호메모 상세 '전체' 탭: type별 접고 펼 수 있는 그룹 (2026-11-30 Figma 반영).
+ * 2026-12-01 요청: 그룹 머리와 그 안의 항목을 한 카드 테두리 안에 두고, 항목마다 유형명을 또 보여주던
+ * 제목 중복을 없앴다(날짜·확인상태만 남김) — .memo-group 하나가 카드, .memo-group-head/-body는 그 안의 행.
+ */
+.memo-group {
+  border-radius: 12px;
+  background: var(--c-white);
+  box-shadow: var(--shadow1);
+  padding: 12px;
+}
 .memo-group + .memo-group {
   margin-top: 10px;
 }
@@ -3238,10 +3184,6 @@ html.shot .cam-sway {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--c-white);
-  box-shadow: var(--shadow1);
 }
 .memo-group-head .l {
   display: flex;
@@ -3266,10 +3208,22 @@ html.shot .cam-sway {
   color: var(--c-gray);
 }
 .memo-group-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+}
+.memo-entry + .memo-entry {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--c-line);
+}
+.memo-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  font-size: 13px;
+  color: var(--c-gray);
 }
 .memo-items {
   padding: 16px 8px 4px;
@@ -3312,9 +3266,8 @@ html.shot .cam-sway {
 }
 .memo-script .chat {
   margin: 0;
+  padding-top: 12px;
   border-top: 1px solid var(--c-line);
-  border-radius: 0;
-  background: var(--c-ai-bg);
 }
 .memo-foot {
   display: flex;
@@ -3384,12 +3337,6 @@ html.shot .cam-sway {
 .vr-card .ai-sum.vr-sum {
   border-color: transparent;
 }
-.vr-chat .chat-line.me {
-  padding-left: 20px;
-}
-.vr-chat .chat-line:not(.me) {
-  padding-right: 32px;
-}
 .vr-chat .bubble,
 .vr-chat .plain {
   font-weight: 400;
@@ -3426,9 +3373,11 @@ html.shot .cam-sway {
 .vr-chat {
   margin-top: 0;
 }
+.vr-chat .bubble,
 .vr-chat .plain {
   border: 1px solid var(--c-line);
   border-radius: 12px;
+  padding: 10px 12px;
 }
 .vr-chat [contenteditable]:focus {
   box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.35);
@@ -3829,14 +3778,12 @@ html.shot .cam-sway {
 /* =========================================================
    수혈 시작 · 15분 체크 · 수혈 중단 (transfuse.js)
    ========================================================= */
-.trf-check,
-.trf-done {
+.trf-check {
   gap: 10px;
   padding-top: 6px;
   padding-bottom: 18px;
 }
-.trf-check > *,
-.trf-done > * {
+.trf-check > * {
   flex: 0 0 auto;
 }
 .tr-card {
@@ -3948,16 +3895,7 @@ html.shot .cam-sway {
   width: 18px;
   height: 18px;
 }
-.tr-note.stop {
-  background: var(--c-danger-bg);
-  color: var(--c-danger-text);
-}
-.tr-log-who {
-  text-align: right;
-  font-size: 13px;
-  color: var(--c-gray);
-}
-.trf-done.stopped .status-title {
+.done-body.stopped .status-title {
   background: linear-gradient(90deg, #ff8a7a, #d05151);
   -webkit-background-clip: text;
   background-clip: text;

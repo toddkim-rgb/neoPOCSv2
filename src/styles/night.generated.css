@@ -165,22 +165,6 @@ html.night .script-toggle {
   background: var(--n-card);
 }
 /* screens.css */
-html.night .chat {
-  background: var(--n-card);
-}
-/* screens.css */
-html.night .plain {
-  background: var(--n-card);
-}
-/* screens.css */
-html.night .vhist-toggle {
-  background: var(--n-card);
-}
-/* screens.css */
-html.night .vgrid.prev .vcell {
-  background: #1f2938;
-}
-/* screens.css */
 html.night .vrow {
   background: var(--n-card);
 }
@@ -191,10 +175,6 @@ html.night .dcard.prn {
 /* screens.css */
 html.night .infection .pill {
   background: #411616;
-}
-/* screens.css */
-html.night .vcell {
-  background: var(--n-card);
 }
 /* screens.css */
 html.night .vflag.danger {
@@ -355,7 +335,7 @@ html.night .memo-card {
   background: var(--n-card);
 }
 /* screens.css */
-html.night .memo-group-head {
+html.night .memo-group {
   background: var(--n-card);
 }
 /* screens.css */

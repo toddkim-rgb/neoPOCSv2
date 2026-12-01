@@ -5,6 +5,11 @@
 export const NURSE = { name: '이수진', role: '책임간호사', label: '이수진 간호사', no: 'N20240182' };
 export const NURSE2 = { name: '김수아', label: '김수아 간호사', no: 'N23240183' };
 export const NURSES = [NURSE.label, NURSE2.label];
+// '이수진 간호사' → '이수진(N20240182)' (2026-12-01 Figma 반영: 수행 완료 화면의 '담당자' 행).
+export const doneWho = (label) => {
+  const n = [NURSE, NURSE2].find((x) => x.label === label);
+  return n ? `${n.name}(${n.no})` : label;
+};
 
 export const PATIENT = {
   name: '김철수',
@@ -139,6 +144,8 @@ export const TRF_STATUS = [
 
 /* ---------- 활력징후 (neo-vital-task-01) ---------- */
 export const DEMO_DATE = '2026-09-17';
+// 'YYYY.MM.DD HH:MM' (2026-12-01 Figma 반영: 수행 완료 화면의 '수행일시' 행).
+export const doneAt = (time) => `${DEMO_DATE.replace(/-/g, '.')} ${time}`;
 export const VITAL_STEP = { SBP: 1, DBP: 1, PR: 1, RR: 1, BT: 0.1, SpO2: 1 };
 
 /* ---------- 전체 메뉴 24종 (햄버거메뉴 · 사용자설정 · 퀵메뉴) ----------

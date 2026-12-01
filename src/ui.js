@@ -1,5 +1,5 @@
 import { icon, aiBadge } from './icons.js';
-import { PATIENT } from './data.js';
+import { PATIENT, patientTitle } from './data.js';
 import { state } from './state.js';
 import { feedback } from './feedback.js';
 
@@ -34,24 +34,85 @@ export const resetBar = (act = 'reset-scan') => `<div class="reset-row"><button 
 export const aiButton = (act = 'voice') =>
   `<button class="btn-ai" data-act="${act}"><span class="ai-ico">${aiBadge}</span><span>음성간호메모 진행하기</span></button>`;
 
-/** 환자 확인 후(활성화) 업무 화면 상단에 놓는 AI 커맨드바 모양의 버튼 (2026-11-30 Figma neo-vital-task-01 활성화 반영).
-    실제 텍스트 명령 입력 대신, 눌렀을 때 바로 음성간호메모로 들어가는 고정 동작 하나만 둔다(업무 화면 안에서는 범용 명령이 필요 없음). */
-export const aiBarButton = (act = 'voice') => `
-  <button type="button" class="ai-bar ai-bar-btn" data-act="${act}">
-    <span class="ai-field">
-      <span class="ai-plus">${icon.plus}</span>
-      <span class="ai-input ai-input-ph">지금 필요한 업무를 알려주세요!</span>
-    </span>
-    <span class="ai-go"><span class="wave">${icon.voiceWave}</span></span>
-  </button>`;
+/**
+ * 환자 확인 후(활성화) 업무 화면 상단에 놓는 AI 커맨드바 모양의 버튼 (2026-11-30 Figma neo-vital-task-01 활성화 반영).
+ * 2026-12-01 Figma '커맨드바 동작 예시' 반영: 기본 모습은 그라데이션 알약 버튼(✦ + '지금 필요한 업무를 알려주세요!',
+ * `aiButton()`과 같은 `.btn-ai` 스타일)이고, 누르면 지금의 흰 입력창 바(＋ · 입력 안내 · 음성 원형 버튼) 모양으로
+ * 바뀌면서 그 아래 바로가기 3종(음성간호메모 · 사진/환자모니터 · 스캔하기)이 펼쳐진다 — 다시 누르면 되돌아간다.
+ * 색은 화면마다 `--grad`/`--c-blue`(투약·채혈·수혈은 파랑, 활력징후는 초록 — 이미 `data-bg='green'`로 자동 적용됨)만
+ * 다르고 나머지는 전부 같다. `photoAct`/`photoLabel`로 활력징후(모니터 사진 → 값 채우기)만 다른 칩을 쓴다.
+ */
+export const aiBarButton = ({ act = 'voice', photoAct = 'ai-photo', photoLabel = '사진' } = {}) => `
+  <div class="ai-wrap">
+    <div class="ai-cta-stack">
+      <button type="button" class="btn-ai ai-cta" data-act="ai-bar-toggle" aria-expanded="false">
+        <span class="ai-ico">${aiBadge}</span>
+        <span>지금 필요한 업무를 알려주세요!</span>
+      </button>
+      <button type="button" class="ai-bar ai-bar-btn" data-act="ai-bar-toggle" aria-expanded="false">
+        <span class="ai-field">
+          <span class="ai-plus">${icon.plus}</span>
+          <span class="ai-input ai-input-ph">지금 필요한 업무를 알려주세요!</span>
+        </span>
+        <span class="ai-go"><span class="wave">${icon.voiceWave}</span></span>
+      </button>
+    </div>
+    <div class="vai-quick" aria-hidden="true">
+      <button type="button" class="vai-chip" data-act="${act}">음성간호메모</button>
+      <button type="button" class="vai-chip" data-act="${photoAct}">${photoLabel}</button>
+      <button type="button" class="vai-chip" data-act="ai-scan">스캔하기</button>
+    </div>
+  </div>`;
+
+/** `aiBarButton()`의 펼침/접힘 토글. 화면이 바뀔 때마다 새로 그려지므로 상태를 저장해 두지 않고 DOM 클래스만 바꾼다. */
+export function toggleAiBarWrap() {
+  const el = document.querySelector('#screens .screen');
+  const wrap = el?.querySelector('.ai-wrap');
+  if (!wrap) return;
+  const open = !wrap.classList.contains('active');
+  wrap.classList.toggle('active', open);
+  wrap.querySelector('.ai-cta')?.setAttribute('aria-expanded', String(open));
+  wrap.querySelector('.ai-bar-btn')?.setAttribute('aria-expanded', String(open));
+  const quick = wrap.querySelector('.vai-quick');
+  quick?.classList.toggle('open', open);
+  quick?.setAttribute('aria-hidden', String(!open));
+}
+
+/** `aiBarButton()`을 쓰는 화면이면 actions에 함께 넣는다(토글 동작은 모든 화면이 똑같다). */
+export const AI_BAR_ACTIONS = { 'ai-bar-toggle': () => toggleAiBarWrap() };
 
 /* ---------- centered status block ---------- */
-export const statusBlock = ({ img, title, desc }) => `
-  <div class="status">
-    <div class="status-ico"><img src="${asset3d(img)}" alt=""></div>
+// noIcon (2026-12-01 Figma 반영, 수행 완료 화면): 상태 아이콘 없이 제목·설명만 — 다른 화면(스캔 안내 · 저장 완료 등)은 그대로 아이콘 유지.
+export const statusBlock = ({ img, title, desc, noIcon = false }) => `
+  <div class="status${noIcon ? ' no-icon' : ''}">
+    ${noIcon ? '' : `<div class="status-ico"><img src="${asset3d(img)}" alt=""></div>`}
     <h2 class="status-title gtext">${esc(title)}</h2>
     <p class="status-desc">${esc(desc)}</p>
   </div>`;
+
+/**
+ * 수행 완료 화면의 환자 요약 카드 (2026-12-01 Figma 반영): 누르면 환자상세로 이동.
+ */
+export const donePatientCard = () => `
+  <section class="dcard done-pcard" data-act="patient-detail" role="button" aria-label="환자상세 보기">
+    <h3 class="dcard-title">${patientTitle()}</h3>
+    <p class="done-meta"><span>${esc(PATIENT.bed)}</span><i></i><span>${esc(PATIENT.detail)}</span></p>
+    <div class="drow"><span class="k">주진단</span><span>${esc(PATIENT.dx)}</span></div>
+  </section>`;
+
+/**
+ * 수행 완료 화면의 수행 요약 카드: 누르면 환자상세로 이동. `rows`는 [라벨, 값] 쌍 — 업무마다(투약·채혈·수혈·
+ * 활력징후) 내용이 다르다. `label`(2026-12-01 요청 — 투약/채혈/수혈 한 번에 수행): 여러 업무를 한 화면에 모아
+ * 보여줄 때 어느 업무의 카드인지 구분하는 작은 제목.
+ */
+export const doneTaskCard = (rows, label = '') => `
+  <section class="dcard done-tcard" data-act="patient-detail" role="button" aria-label="환자상세 보기">
+    ${label ? `<p class="done-task-label">${esc(label)}</p>` : ''}
+    ${rows.map(([k, v]) => `<div class="drow"><span class="k">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}
+  </section>`;
+
+/** 환자 요약 카드 + 수행 요약 카드 한 쌍 (단일 업무 수행 완료 화면에서 그대로 사용). */
+export const doneCards = (rows) => donePatientCard() + doneTaskCard(rows);
 
 /* ---------- patient summary card ---------- */
 // 주의사항: 감염 · 알러지 icons when the patient has any (planning: "1개라도 존재 시 아이콘 표기"),

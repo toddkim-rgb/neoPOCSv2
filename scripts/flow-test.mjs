@@ -202,6 +202,15 @@ try {
   await tap('[data-act="scan-drug"]', 'drug-scan');
   await expect('task');
   if (!(await page.$('.task-b'))) throw new Error('the drug scan should activate the 투약 list');
+  // AI 커맨드바 '동작 예시' (2026-12-01 Figma 반영): 기본은 그라데이션 알약 버튼, 누르면 흰 입력창 바 + 바로가기
+  // 3종으로 바뀐다(바로 이동하지 않음). 다시 누르면 알약 버튼으로 되돌아간다.
+  await tap('.ai-cta', 'ai-bar-open');
+  if (!(await page.$('.ai-wrap.active'))) throw new Error('커맨드바를 눌렀는데 활성화 상태가 안 됨');
+  const aiChipLabels = await page.$$eval('.vai-quick .vai-chip', (els) => els.map((e) => e.textContent));
+  if (aiChipLabels.join('|') !== '음성간호메모|사진|스캔하기') throw new Error(`투약 화면 바로가기: ${aiChipLabels}`);
+  if ((await screen()) !== 'task') throw new Error('커맨드바를 눌렀다고 바로 음성메모로 넘어가면 안 됨');
+  await tap('.ai-bar-btn', 'ai-bar-close');
+  if (await page.$('.ai-wrap.active')) throw new Error('다시 누르면 접혀야 함');
   if (!(await page.$('.med-card.alert'))) throw new Error('고위험약물 should be flagged in the active list (no auto 인증)');
   if ((await footBtns()) !== '투약 바코드 스캔|2차 인증') throw new Error(`active list buttons: ${await footBtns()}`); // 고위험약물이 있으면 버튼이 '2차 인증'
   await scanWedge('D9999');
@@ -259,7 +268,9 @@ try {
   await expect('detail');
   await tap('[data-act="hdr-back"]', 'back-to-task');
   await expect('task');
-  await tap('[data-act="voice"]', 'voice-record');
+  // 커맨드바를 누르면 바로가기가 펼쳐지고(2026-12-01 반영), '음성간호메모' 칩을 눌러야 녹음으로 들어간다
+  await tap('.ai-cta', 'task-ai-bar-open');
+  await tap('.vai-chip[data-act="voice"]', 'voice-record');
   await sleep(5200);
   await shot('voice-transcribed');
   await page.type('#note', '안색이 좋지않음..');
@@ -307,6 +318,12 @@ try {
   await expect('done');
   const exToast = await page.$eval('#toast', (e) => e.textContent);
   if (!exToast.includes('제외한 1건')) throw new Error(`투약수행 should record the exclusion: ${exToast}`);
+  // 투약 수행 완료 화면 재구성 (2026-12-01 Figma 반영): 아이콘 없이 환자 요약 · 수행 요약 카드
+  if (await page.$('.status-ico')) throw new Error('수행 완료 화면에 아이콘이 남아있음');
+  const medDoneRows = await page.$$eval('.done-tcard .drow', (els) => els.map((e) => [e.children[0].textContent, e.children[1].textContent]));
+  if (medDoneRows.length !== 3 || medDoneRows[0][0] !== '입력값' || !medDoneRows[0][1] || medDoneRows[0][1] === '-') {
+    throw new Error(`투약 수행 요약 카드: ${JSON.stringify(medDoneRows)}`);
+  }
   await tap('[data-act="ok"]', 'scan-after-done');
   await expect('scan');
 
@@ -402,16 +419,27 @@ try {
   await tap('[data-act="next"]', 'trf-check-done');
   await tap('[data-act="next"]', 'trf-started');
   await expect('trfdone'); // 이중 확인 완료 → 수혈 시작 기록 (수혈 진행 화면 없음, 종료 시각 없음)
+  // 수행 완료 화면 재구성 (2026-12-01 Figma 반영): 아이콘·bagHead 대신 환자 요약 · 수행 요약 카드.
   const kimStart = await page.evaluate(() => ({
     title: document.querySelector('.status-title').textContent,
-    bag: `${document.querySelector('.tr-sub b').textContent} ${document.querySelector('.tr-name .badge').textContent}`,
-    times: [...document.querySelectorAll('.tr-time .k')].map((e) => e.textContent).join(' / '),
-    old: !!document.querySelector('svg.bag, [data-act="speed"], [data-act="stop"], [data-act="complete"]'),
+    rows: [...document.querySelectorAll('.done-tcard .drow')].map((e) => [e.children[0].textContent, e.children[1].textContent]),
+    old: !!document.querySelector('svg.bag, [data-act="speed"], [data-act="stop"], [data-act="complete"], .tr-sub, .tr-name'),
   }));
   console.log('김철수 수혈 시작:', kimStart);
-  if (kimStart.title !== '수혈 시작' || kimStart.bag !== '0918039242 3/8 단위' || kimStart.times !== '수혈 시작 / 15분 체크' || kimStart.old) {
-    throw new Error('김철수 수혈 시작 record wrong');
+  if (
+    kimStart.title !== '수혈 시작' ||
+    kimStart.rows.length !== 4 ||
+    kimStart.rows[0][0] !== '입력값' ||
+    !kimStart.rows[0][1].includes('0918039242') ||
+    !kimStart.rows[0][1].includes('3/8 단위') ||
+    kimStart.rows[1][0] !== '수행일시' ||
+    kimStart.rows[2][0] !== '15분 체크' ||
+    kimStart.rows[3][0] !== '담당자' ||
+    kimStart.old
+  ) {
+    throw new Error(`김철수 수혈 시작 record wrong: ${JSON.stringify(kimStart)}`);
   }
+  if (!(await page.$('[data-act="patient-detail"]'))) throw new Error('수혈 시작 화면 카드는 환자상세로 이동해야 함');
   // started from the 업무 메뉴 (AI 커맨드바 '수혈'): 확인 → 수혈하기 바코드 스캔
   await tap('[data-act="ok"]', 'trf-scan-again');
   await expect('wscan');
@@ -436,10 +464,10 @@ try {
   await expect('trfdone');
   const kimStop = await page.evaluate(() => ({
     title: document.querySelector('.status-title').textContent,
-    note: document.querySelector('.tr-note.stop')?.textContent || '',
+    reason: document.querySelectorAll('.done-tcard .drow')[2]?.children[1].textContent || '',
   }));
   console.log('김철수 수혈 중단:', kimStop);
-  if (kimStop.title !== '수혈 중단' || !kimStop.note.includes('오한')) throw new Error('김철수 수혈 중단 record wrong');
+  if (kimStop.title !== '수혈 중단' || !kimStop.reason.includes('오한')) throw new Error('김철수 수혈 중단 record wrong');
   await tap('[data-act="ok"]', 'trf-back-to-list'); // back to the screen before the check
   await expect('wtask');
   if (!(await bagsNow()).includes('0918039242:stop')) throw new Error(`stopped bag: ${await bagsNow()}`);
@@ -454,11 +482,15 @@ try {
   await expect('vital');
   if ((await page.$eval('#root', (e) => e.dataset.bg)) !== 'green') throw new Error('활력징후 should use the green theme');
   if (await page.$('.scr-vital [data-act="mode"]')) throw new Error('활력징후 should not have 플랜 / 실시간');
-  // AI 커맨드바가 상단에 활성 스타일로, 그 아래 바로가기 3종 (2026-11-30 Figma neo-vital-task-01 활성화)
+  // AI 커맨드바가 상단에 활성 스타일로 (2026-11-30 Figma neo-vital-task-01 활성화). 누르면(2026-12-01 반영) 그 아래
+  // 바로가기 3종(활력징후는 '환자모니터')이 초록 테마로 펼쳐지고, 바로 음성메모로 넘어가지는 않는다.
   if (!(await page.$('.task-top .ai-bar-btn'))) throw new Error('활성화 상태는 AI 커맨드바 스타일이어야 함');
-  if (await page.$('.task-top .btn-ai')) throw new Error('활성화 상태에 옛 AI 버튼이 남아있음');
-  const vitalQuick = await page.$$eval('.vai-chip', (els) => els.map((e) => e.textContent));
+  if (await page.$('.task-top > .btn-ai')) throw new Error('활성화 상태에 옛 AI 버튼(잠금 상태용)이 남아있음');
+  await tap('.ai-cta', 'vital-ai-bar-open');
+  const vitalQuick = await page.$$eval('.vai-quick .vai-chip', (els) => els.map((e) => e.textContent));
   if (vitalQuick.join(',') !== '음성간호메모,환자모니터,스캔하기') throw new Error(`활력징후 바로가기 3종: ${vitalQuick}`);
+  if ((await screen()) !== 'vital') throw new Error('커맨드바를 눌렀다고 바로 음성메모로 넘어가면 안 됨');
+  await tap('.ai-bar-btn', 'vital-ai-bar-close');
   // cells start empty, the previous record under each one
   const firstCells = await page.$$eval('.vval', (els) => els.map((e) => e.value).join(''));
   if (firstCells) throw new Error(`활력징후 cells should start empty: ${firstCells}`);
@@ -536,9 +568,9 @@ try {
   const savedAt = await page.$eval('.dcard.vitals .dcard-meta', (e) => e.textContent);
   if (!savedAt.includes(picked)) throw new Error(`saved 측정 시간: ${savedAt} (picked ${picked})`);
   if (!(await page.$eval('.dcard.vitals .gchip.green', (e) => e.textContent)).includes('이상징후')) throw new Error('이상징후 배지 없음');
-  // 음성간호메모 · 금일 처방 플랜 요약 줄 → 전체화면(탭 포함, 2026-11-30 Figma 반영)
-  await tap('[data-act="open-memo"]', 'detail-open-memo');
-  await expect('vpatient');
+  // 음성간호메모 · 금일 처방 플랜 카드 → 새 화면이 아니라 그 자리에서 펼침/접힘 (2026-12-01 Figma 반영)
+  await tap('[data-act="toggle-memo"]', 'detail-expand-memo');
+  await expect('detail');
   if (!(await page.$('.memo-group-head'))) throw new Error("'전체' 탭은 그룹으로 보여야 함");
   // 김철수는 그룹이 2개(투약하기·병동라운딩)라 첫 그룹만 보고 판단한다(다른 그룹의 body와 섞이면 안 됨)
   const firstGroupOpen = () => page.$eval('.memo-group', (el) => !!el.querySelector('.memo-group-body'));
@@ -548,31 +580,20 @@ try {
   if (!(await firstGroupOpen())) throw new Error('그룹 펼치기가 동작하지 않음');
   await tap('.sort-chip[data-t="perform"]', 'memo-tab-perform');
   if (await page.$('.memo-group-head')) throw new Error("'수행별' 탭은 그룹으로 보이면 안 됨");
-  await tap('[data-act="hdr-back"]', 'memo-back-to-detail');
-  await expect('detail');
-  await tap('[data-act="open-plan"]', 'detail-open-plan');
-  await expect('plan');
+  await tap('[data-act="toggle-memo"]', 'detail-collapse-memo');
+  if (await page.$('.memo-tabs')) throw new Error('음성간호메모 카드를 접었는데 탭이 그대로 보임');
+  await tap('[data-act="toggle-plan"]', 'detail-expand-plan');
+  if (!(await page.$('.sort-chip[data-t="bld"]'))) throw new Error('금일 처방 플랜 카드가 펼쳐지지 않음');
   await tap('.sort-chip[data-t="bld"]', 'plan-tab-bld');
   const bldOnlyCount = await page.$$eval('.med-card', (els) => els.length);
   if (bldOnlyCount !== 2) throw new Error(`채혈 탭 카드 수: ${bldOnlyCount}`);
-  await tap('[data-act="hdr-back"]', 'plan-back-to-detail');
+  await tap('[data-act="toggle-plan"]', 'detail-collapse-plan');
+  if (await page.$('.med-card')) throw new Error('금일 처방 플랜 카드를 접었는데 목록이 그대로 보임');
   await expect('detail');
-  // 활력징후 트렌드 (2026-11-27): '직전 기록'(24시간 전 값) 대신 과거 3일치 그래프를 6칸에 각각 보여준다
-  await tap('[data-act="vitals-more"]', 'vital-trend');
-  const trendRec = await page.evaluate(() => ({
-    head: document.querySelector('.vprev-head')?.textContent.replace(/\s+/g, ' ').trim() || '',
-    cells: [...document.querySelectorAll('.vgrid.prev .vcell')].map((e) => ({
-      text: e.textContent.replace(/\s+/g, ' ').trim(),
-      points: (e.querySelector('.trend-svg polyline')?.getAttribute('points') || '').trim().split(/\s+/).filter(Boolean).length,
-    })),
-    table: !!document.querySelector('.vhist, .vh-row'),
-  }));
-  console.log('트렌드:', trendRec);
-  if (trendRec.table || trendRec.cells.length !== 6 || !trendRec.head.includes('트렌드') || !trendRec.head.includes('3일')) throw new Error(`트렌드: ${JSON.stringify(trendRec)}`);
-  if (trendRec.cells.some((c) => c.points < 2)) throw new Error(`트렌드 그래프 점 부족: ${JSON.stringify(trendRec)}`);
-  if (!trendRec.cells.every((c) => /\d.*–.*\d/.test(c.text))) throw new Error(`트렌드 범위(최소–최대) 표시 누락: ${JSON.stringify(trendRec)}`);
-  await tap('[data-act="vitals-more"]', 'vital-trend-close');
-  if (await page.$('.vprev')) throw new Error('접기 should hide 트렌드');
+  // 측정 일시 · 측정자 줄은 아이콘·굵게 없이 좌우 배치 (2026-12-01 Figma 반영, '트렌드 보기' 버튼은 삭제)
+  if (await page.$('.vhist-toggle')) throw new Error("'트렌드 보기' 버튼은 더 이상 없어야 함");
+  const vmetaSpans = await page.$$eval('.dcard.vitals .vmeta', (els) => [...els[0].children].map((e) => e.textContent.trim()));
+  if (vmetaSpans.length !== 2) throw new Error(`측정 일시 · 측정자는 두 칸이어야 함: ${vmetaSpans}`);
 
   // ---------- 사용자설정: alarms and quick menu change the hub ----------
   await tap('[data-act="hdr-menu"]', 'detail-menu');
@@ -755,7 +776,7 @@ try {
   if ((await bagsNow()) !== '0918039311:start 0918039312:ok') throw new Error(`정민호 bag 2: ${await bagsNow()}`);
   await tap('[data-act="perform"]', 'jmh-start-2');
   await expect('trfdone'); // no 이중 인증 for the same 항목
-  const bag2 = await page.evaluate(() => [document.querySelector('.tr-sub b').textContent, document.querySelector('.tr-name .badge').textContent].join(' '));
+  const bag2 = await page.$eval('.done-tcard .drow', (e) => e.children[1].textContent);
   if (bag2 !== '0918039312 2/2 단위') throw new Error(`bag 2: ${bag2}`);
   if (await page.$('.tr-note')) throw new Error('no 혈액팩 left: no note');
   await tap('[data-act="ok"]', 'jmh-hub-2');
@@ -871,7 +892,8 @@ try {
   // the abnormal previous values are shown in colour (이상치 재확인)
   if (!(await page.$('.vt-cell[data-k="SBP"] .vt-prev b.danger'))) throw new Error('안소율 previous SBP should be 경고');
   // 사진 입력: the monitor photo fills the cells it could read (BT is not on the monitor: stays empty)
-  await tap('[data-act="vphoto"]', 'asy-photo');
+  // .vphoto-btn specifically: the AI 커맨드바 '환자모니터' 칩도 같은 data-act지만 접혀 있다(2026-12-01 반영)
+  await tap('.vphoto-btn', 'asy-photo');
   await expect('vcam');
   const fillCam = await page.evaluate(() => ({ title: document.querySelector('.hdr-title').textContent, modes: !!document.querySelector('.cam-modes') }));
   if (fillCam.title !== '활력징후 사진 입력' || fillCam.modes) throw new Error(`사진 입력 camera: ${JSON.stringify(fillCam)}`);
@@ -891,8 +913,9 @@ try {
   await expectDialog('활력징후');
   await tap('.dlg [data-sheet-act="ok"]', 'asy-vital-done');
   await expect('wdone');
-  const asyDesc = await page.$eval('.status-desc', (e) => e.textContent);
-  if (!asyDesc.includes('5개 항목') || !asyDesc.includes('미입력 : BT')) throw new Error(`partial save: ${asyDesc}`);
+  // 수행 완료 화면 재구성 (2026-12-01 Figma 반영): 미입력 안내 문구 대신, '입력값' 행이 입력된 항목만 나열한다.
+  const asyInput = await page.$eval('.done-tcard .drow', (e) => e.children[1].textContent);
+  if (asyInput.includes('BT') || !asyInput.includes('SBP')) throw new Error(`partial save 입력값: ${asyInput}`);
   // started from the 환자허브 (긴급 카드): 확인 → 환자허브
   await tap('[data-act="ok"]', 'asy-hub');
   await expect('hub');
@@ -919,10 +942,30 @@ try {
   await tap('.dlg [data-sheet-act="ok"]', 'mge-mismatch-ok');
   await tap('[data-act="care-scan"]', 'mge-tube-1'); // 공용 스캔 버튼: 채혈이 임박순으로 먼저라 채혈관을 읽음
   await tap('[data-act="care-scan"]', 'mge-tube-2');
-  await tap('[data-care="bld"] [data-act="blood-confirm"]', 'mge-bld-done');
+  // 채혈만 준비됐을 때(2개 미만)는 합치지 않고 그 업무 자기 버튼(채혈 확인)이 그대로 있어야 함 — 사용자 요청의 핵심 조건
+  if (!(await page.$('[data-care="bld"] [data-act="blood-confirm"]'))) throw new Error('채혈 하나만 준비됐을 때 자기 버튼(채혈 확인)이 없음');
+  if (await page.$('[data-act="care-perform"]')) throw new Error('2개 미만이면 공용 수행 버튼이 없어야 함');
+  await tap('[data-act="care-scan"]', 'mge-drug'); // 남은 스캔은 투약뿐 → 공용 스캔 버튼이 바로 투약 바코드를 읽음
+  // 채혈 확인 · 투약수행이 동시에 준비되면 업무별 버튼을 숨기고 공용 수행 버튼 하나로 합친다(2026-12-01 요청)
+  if (await page.$('[data-care="bld"] [data-act="blood-confirm"], [data-care="med"] [data-act="administer"]')) {
+    throw new Error('2개 이상 준비되면 업무별 수행 버튼이 숨어야 함');
+  }
+  const mgeBatchBtn = await page.$eval('[data-act="care-perform"]', (e) => e.textContent.trim());
+  if (mgeBatchBtn !== '채혈 확인 · 투약수행') throw new Error(`공용 수행 버튼 라벨: ${mgeBatchBtn}`);
+  await tap('[data-act="care-perform"]', 'mge-batch-perform');
+  await expect('caredone');
+  const mgeDone = await page.$$eval('.done-tcard', (cards) =>
+    cards.map((c) => ({ label: c.querySelector('.done-task-label')?.textContent || '', input: c.querySelector('.drow')?.children[1]?.textContent || '' })),
+  );
+  console.log('문가은 공용 수행 완료:', mgeDone);
+  if (mgeDone.length !== 2 || mgeDone[0].label !== '채혈' || mgeDone[1].label !== '투약') throw new Error(`공용 수행 완료 카드: ${JSON.stringify(mgeDone)}`);
+  if (!mgeDone[0].input.includes('Ca, Mg, P') || !mgeDone[1].input.includes('글루콘산칼슘')) throw new Error(`공용 수행 완료 입력값: ${JSON.stringify(mgeDone)}`);
   await tap('[data-act="ok"]', 'mge-care3-after-bld');
   await expect('care3'); // 투약은 PRN 처방이 남아 있어 그대로 이어붙어 있음
   if (await page.$('[data-care="bld"]')) throw new Error('문가은 채혈 should disappear from care3 once done');
+  // 업무가 투약 하나만 남으면 공용 스캔 버튼은 사라지고 그 업무의 스캔 버튼이 다시 보임(2026-11-30 패턴과 동일)
+  if (!(await page.$('[data-care="med"] [data-act="scan-drug"]'))) throw new Error('업무가 하나만 남으면 그 업무의 스캔 버튼이 다시 보여야 함');
+  if (await page.$('[data-act="care-scan"]')) throw new Error('업무가 하나뿐이면 공용 스캔 버튼이 없어야 함');
   await tap('[data-act="hdr-back"]', 'mge-leave');
   await tap('.dlg [data-sheet-act="ok"]', 'mge-hub');
   await expect('hub');
@@ -937,7 +980,7 @@ try {
   const mge = await page.evaluate(() => ({
     allergy: document.querySelector('.allergy .pills').textContent.trim(),
     infection: document.querySelector('.infection .pills').textContent.trim(),
-    ai: document.querySelector('[data-act="open-memo"] .dcard-title small').textContent,
+    ai: document.querySelector('[data-act="toggle-memo"] .dcard-title small').textContent,
   }));
   console.log('문가은 상세:', mge);
   if (mge.allergy !== 'Codeine(코데인)' || mge.infection !== '없음' || mge.ai !== '총 2건') throw new Error('문가은 detail wrong');

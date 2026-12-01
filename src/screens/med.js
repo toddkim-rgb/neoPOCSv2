@@ -7,10 +7,10 @@
 // wristband/prescription of two different patients is 환자/처방 불일치.
 import { register, go, replace, backTo, rerender } from '../router.js';
 import {
-  header, button, aiButton, aiBarButton, statusBlock, patientCard, patientLine, medList, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar,
+  header, button, aiButton, aiBarButton, AI_BAR_ACTIONS, statusBlock, doneCards, patientCard, medList, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar,
 } from '../ui.js';
 import { icon } from '../icons.js';
-import { patientTitle, PATIENT, NURSE, NURSE2, TIME_SLOTS, STATUS_OPTIONS, HAM_CHECKS, TRF_CHECKS, bloodType } from '../data.js';
+import { patientTitle, PATIENT, NURSE, NURSE2, TIME_SLOTS, STATUS_OPTIONS, HAM_CHECKS, TRF_CHECKS, bloodType, doneAt, doneWho } from '../data.js';
 import { PATIENTS, patientByCode, fullName } from '../patients.js';
 import {
   state, resetPatient, resetWork, newHamCheck, commitAdministration, highAlertOrders, pendingOrders, excludedOrders, selectPatient, TASK_LABEL,
@@ -19,6 +19,7 @@ import {
 import { closeSwipes } from '../swipe.js';
 import { feedback } from '../feedback.js';
 import { startBag } from './transfuse.js';
+import { openPhotoSheet } from './vitals.js';
 
 /* ---------------- scan simulation ---------------- */
 export const FAIL_SIM = { label: '인식 실패 (손상된 바코드)', code: '#FAIL' };
@@ -113,6 +114,9 @@ export function administerMed() {
   }
   // 고위험약물 2차 인증 미완료 시 → 인증 화면으로 (버튼이 이미 '2차 인증'으로 안내하므로 토스트 없이 바로 진행)
   if (hamPending()) return startCheck('med');
+  // 수행 완료 화면의 '수행 요약' 카드 (2026-12-01 Figma 반영): commitAdministration()이 o.now를 비우기 전에 기록해 둔다.
+  const given = pendingOrders();
+  state.doneInfo = { input: given.map((o) => o.name).join(', '), time: given[0].now.time, who: given[0].now.who };
   commitAdministration();
   go('done');
   if (excl) toast(`제외한 ${excl}건은 미투약 사유로 기록되었습니다.`);
@@ -125,19 +129,22 @@ export function administerMed() {
  * 남아 있어, care3에서도 다른 업무(채혈·수혈)처럼 바로 활성화되지 않는다.
  * `hideScan`(care3에 투약/채혈/수혈이 2개 이상 함께 열렸을 때, 2026-11-30 요청): 업무마다 스캔 버튼을 두지 않고
  * 공용 스캔 버튼 하나만 쓰므로, 이 스캔 버튼은 빼고 수행 가능한 액션 버튼만 남긴다.
+ * `hidePerform`(2026-12-01 요청): 채혈·수혈도 함께 준비돼 하나의 '일괄 수행' 버튼으로 합쳐질 때, 이 버튼도 뺀다.
  * 약봉투 스캔 안내는 채혈·수혈과 같은 모양으로 '약물 투약하기' 카드 안에 한 줄짜리 'tube-hint'로 넣는다
  * (2026-11-30 요청: 전엔 카드 밖에 아이콘이 있는 큰 안내 카드를 따로 뒀음).
  */
-export function medBody({ hideScan = false } = {}) {
+export function medBody({ hideScan = false, hidePerform = false } = {}) {
   if (!state.scan.drug) {
     return `
       ${medList({ hint: `<p class="tube-hint">${icon.error}<span>투약 바코드를 스캔해 주세요.</span></p>` })}
       ${hideScan ? '' : `<div class="sticky-foot">${button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' })}</div>`}`;
   }
-  const administerBtn = button(hamPending() ? '2차 인증' : '투약수행', 'administer', { cta: true });
+  const scanBtn = hideScan ? '' : button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' });
+  const administerBtn = hidePerform ? '' : button(hamPending() ? '2차 인증' : '투약수행', 'administer', { cta: true });
+  const foot = scanBtn + administerBtn;
   return `
     ${medList({ interactive: true })}
-    <div class="sticky-foot${hideScan ? '' : ' two-btns'}">${hideScan ? '' : button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' })}${administerBtn}</div>`;
+    ${foot ? `<div class="sticky-foot${scanBtn && administerBtn ? ' two-btns' : ''}">${foot}</div>` : ''}`;
 }
 
 /* ---------------- popups ---------------- */
@@ -310,6 +317,7 @@ register('task', {
       </div>`;
   },
   actions: {
+    ...AI_BAR_ACTIONS,
     'hdr-back': () => confirmReset('hub'),
     'hdr-menu': () => confirmReset('menu'),
     'reset-scan': () => confirmReset('hub'),
@@ -318,6 +326,8 @@ register('task', {
       state.voice.origin = 'task';
       go('voice', { step: 'record' });
     },
+    'ai-scan': () => go('qscan'),
+    'ai-photo': () => openPhotoSheet(),
     'prn-info': () => openMedDialog('prn'),
     'patient-detail': () => go('detail'),
     'scan-sim-lock': () => openScanSim([...patientSims(), drugSim(), otherDrugSim(), FAIL_SIM], handleMedScan),
@@ -667,17 +677,23 @@ function nudgeChecks() {
 /* ---------------- 투약 수행 완료 ---------------- */
 register('done', {
   bg: 'screen',
-  render: () => `
+  render: () => {
+    const d = state.doneInfo || {};
+    return `
     ${header({ title: '투약하기' })}
-    <div class="screen-body center-status">
-      ${patientLine()}
-      <span class="spacer" style="flex-grow: 204"></span>
-      ${statusBlock({ img: 'check-blue', title: '수행 완료', desc: '환자 및 처방 바코드 교차 검증 후\nEMR 시스템에 실시간 전송되었습니다.' })}
-      <span class="spacer" style="flex-grow: 263"></span>
+    <div class="screen-body scroll done-body">
+      ${statusBlock({ title: '수행 완료', desc: '환자 및 처방 바코드 교차 검증 후\nEMR 시스템에 실시간 전송되었습니다.', noIcon: true })}
+      ${doneCards([
+        ['입력값', d.input || '-'],
+        ['수행일시', d.time ? doneAt(d.time) : '-'],
+        ['담당자', d.who ? doneWho(d.who) : '-'],
+      ])}
     </div>
-    <div class="screen-foot">${button('확인', 'ok')}</div>`,
+    <div class="screen-foot">${button('확인', 'ok')}</div>`;
+  },
   actions: {
     ok: () => toScan(),
+    'patient-detail': () => go('detail'),
   },
   onBack: () => {
     toScan();

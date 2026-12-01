@@ -100,8 +100,9 @@ export const state = {
   care3Scanned: false, // 투약/채혈/수혈 통합 업무: 환자 팔찌를 이미 스캔했는지
   memoTab: 'all', // 전체 | 수행별 | 병동라운딩
   memoGroupClosed: new Set(), // 전체 탭에서 접은 그룹(type) — 기본은 전부 펼침
-  vhistOpen: false, // 환자 상세 · 임상관찰기록 '상세보기'
-  planTab: 'all', // 환자상세 '금일 처방 플랜 상세' — 전체 | 투약 | 채혈
+  planTab: 'all', // 금일 처방 플랜 카드 — 전체 | 투약 | 채혈
+  detailOpen: { memo: false, plan: false }, // 환자상세 음성간호메모 · 금일 처방 플랜 카드 확장 여부 (2026-12-01 Figma 반영)
+  doneInfo: null, // 투약 수행 완료 화면의 '수행 요약' 카드 — administerMed()가 o.now를 비우기 전에 기록 (2026-12-01 Figma 반영)
 };
 
 // orders · work (채혈·수혈·활력징후) · vitals (임상관찰기록) · memos always belong to the selected patient
@@ -311,8 +312,9 @@ export function resetDemo() {
   state.vphoto = null;
   state.memoTab = 'all';
   state.memoGroupClosed = new Set();
-  state.vhistOpen = false;
   state.planTab = 'all';
+  state.detailOpen = { memo: false, plan: false };
+  state.doneInfo = null;
   selectPatient(DEFAULT_PID, { force: true });
 }
 

@@ -5,9 +5,9 @@
 // 15분 뒤 알람 (어느 화면이든 팝업; 시연은 15초 뒤, 시각은 실제 15분 기준으로 표시) → 체크하기 → 활력징후 + 이상반응 →
 // 이상 없음 = 기록 후 원래 화면 / 이상반응 = 수혈 중단 기록. '나중에'는 긴급 처리 업무 카드와 혈액팩 카드에 남습니다.
 import { register, go, pop, replace, rerender, currentScreen } from '../router.js';
-import { header, button, badge, esc, toast, closeSheet, openDialog, asset3d, statusBlock, patientLine, sheetOpen } from '../ui.js';
+import { header, button, badge, esc, toast, closeSheet, openDialog, asset3d, statusBlock, doneCards, patientLine, sheetOpen } from '../ui.js';
 import { icon } from '../icons.js';
-import { NURSE, DEMO_DATE, bloodType } from '../data.js';
+import { NURSE, DEMO_DATE, bloodType, doneAt, doneWho } from '../data.js';
 import { patientById } from '../patients.js';
 import { state, completeTask, trfUnits, trfNext, trfLeft, trfDue, recordVitals, selectPatient } from '../state.js';
 import { flagOf } from './vitals.js';
@@ -336,30 +336,36 @@ register('trfdone', {
     const run = runOf(unit);
     const stopped = result === 'stop';
     const left = trfLeft().length;
+    const bagInfo = `${unit} ${seqOf(unit)}`;
+    // 수행 요약 카드 (2026-12-01 Figma 반영): bagHead · tr-note · tr-log-who에 흩어져 있던 혈액백 · 시각 · 담당자를 한 카드에 모은다.
+    const rows = stopped
+      ? [
+          ['입력값', bagInfo],
+          ['수행일시', doneAt(run.stop?.at || run.chkAt)],
+          ['중단사유', run.stop?.reason || ''],
+          ['담당자', doneWho(NURSE.label)],
+        ]
+      : [
+          ['입력값', bagInfo],
+          ['수행일시', doneAt(run.at)],
+          ['15분 체크', doneAt(run.chkAt)],
+          ['담당자', doneWho(NURSE.label)],
+        ];
     return `
       ${header({ title: '수혈하기' })}
-      <div class="screen-body scroll trf-done${stopped ? ' stopped' : ''}">
-        ${patientLine()}
-        <span class="spacer" style="flex-grow: 50"></span>
+      <div class="screen-body scroll done-body${stopped ? ' stopped' : ''}">
         ${statusBlock(
           stopped
-            ? { img: 'warning-red', title: '수혈 중단', desc: '이상반응과 중단 시각이\nEMR에 기록되었습니다.' }
-            : { img: 'check-blue', title: '수혈 시작', desc: '수혈 시작 시각이 EMR에 기록되었습니다.\n15분 뒤 중간 체크 알람이 울립니다.' },
+            ? { title: '수혈 중단', desc: '이상반응과 중단 시각이\nEMR에 기록되었습니다.', noIcon: true }
+            : { title: '수혈 시작', desc: '수혈 시작 시각이 EMR에 기록되었습니다.\n15분 뒤 중간 체크 알람이 울립니다.', noIcon: true },
         )}
-        ${bagHead(
-          unit,
-          stopped
-            ? [['수혈 시작', run.at], ['수혈 중단', run.stop?.at || run.chkAt, 'stop']]
-            : [['수혈 시작', run.at], ['15분 체크', run.chkAt, 'due']],
-        )}
-        ${stopped ? `<p class="tr-note stop">${icon.error}<span>사유 : ${esc(run.stop?.reason || '')}</span></p>` : ''}
+        ${doneCards(rows)}
         ${!stopped && left ? `<p class="tr-note">${icon.error}<span>남은 혈액팩 ${left}개 · 다음 혈액팩은 수혈하기 목록에서 스캔합니다.</span></p>` : ''}
-        <p class="tr-log-who">${NURSE.label} (${NURSE.no})</p>
-        <span class="spacer" style="flex-grow: 70"></span>
       </div>
       <div class="screen-foot">${button('확인', 'ok')}</div>`;
   },
   actions: {
+    'patient-detail': () => go('detail'),
     // 수혈 시작 → 업무를 시작한 곳 (환자허브 · 바코드 스캔) · 수혈 중단 → 15분 체크 전 화면
     ok: (t, { result = 'start' }) => (result === 'stop' ? closeCheck() : toWorkScan('trf')),
   },

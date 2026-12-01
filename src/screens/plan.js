@@ -1,10 +1,11 @@
-// 금일 처방 플랜 상세 (환자상세 '금일 처방 플랜' 요약 줄에서 진입, 2026-11-30 Figma 반영): 그날의 투약 오더와
-// 채혈 오더를 한 화면에 전체/투약/채혈 탭으로 모아 보여주는 조회 전용 화면. 수행(스캔·체크)은 하지 않는다.
-import { register, go, pop, rerender } from '../router.js';
-import { header, badge, esc, medGroups, medCard } from '../ui.js';
+// 금일 처방 플랜 (환자상세 '금일 처방 플랜' 카드에서 확장, 2026-12-01 Figma 반영: 새 화면이 아니라 환자상세
+// 안에서 카드가 확장되는 UI): 그날의 투약 오더와 채혈 오더를 전체/투약/채혈 탭으로 모아 보여주는 조회 전용 목록.
+// 수행(스캔·체크)은 하지 않는다. 화면을 직접 등록하지 않고 detail.js가 가져다 쓰는 조각들만 내보낸다.
+import { rerender } from '../router.js';
+import { badge, esc, medGroups, medCard } from '../ui.js';
 import { state } from '../state.js';
 
-const PLAN_TABS = [
+export const PLAN_TABS = [
   ['all', '전체'],
   ['med', '투약'],
   ['bld', '채혈'],
@@ -26,14 +27,13 @@ function bldPlanCard(o) {
     </div>`;
 }
 
-function bldPlanList() {
-  const orders = state.work.bld.orders;
-  return `<div class="meds">${orders.map((o) => `<div class="med"><div class="med-cards">${bldPlanCard(o)}</div></div>`).join('')}</div>`;
+function bldPlanList(bld) {
+  return `<div class="meds">${bld.map((o) => `<div class="med"><div class="med-cards">${bldPlanCard(o)}</div></div>`).join('')}</div>`;
 }
 
 /** 투약 오더 그룹 카드(묶음처방 색 띠 포함) — medList()의 전체 래퍼(자체 제목·총 N건) 없이 카드만. */
-function medPlanList(orders) {
-  const groups = medGroups(orders)
+function medPlanList(meds) {
+  const groups = medGroups(meds)
     .map(
       (g) => `
       <div class="med">
@@ -45,30 +45,23 @@ function medPlanList(orders) {
   return `<div class="meds">${groups}</div>`;
 }
 
-register('plan', {
-  bg: 'screen',
-  render: () => {
-    const meds = state.orders.filter((o) => !o.prn);
-    const bld = state.work.bld.orders;
-    const tab = state.planTab;
-    const total = meds.length + bld.length;
-    return `
-      ${header({ title: '금일 처방 플랜', left: 'back', right: 'menu' })}
-      <div class="screen-body scroll plan-detail">
-        <div class="dcard-head"><h3 class="dcard-title">금일 처방 플랜</h3><span class="ai-count">총 ${total}건</span></div>
-        <div class="sort-row memo-tabs" role="tablist">
-          ${PLAN_TABS.map(([k, label]) => `<button class="sort-chip${tab === k ? ' on' : ''}" data-act="tab" data-t="${k}" role="tab" aria-selected="${tab === k}">${label}</button>`).join('')}
-        </div>
-        ${tab !== 'bld' ? medPlanList(meds) : ''}
-        ${tab !== 'med' ? bldPlanList() : ''}
-      </div>`;
+export const planMeds = () => state.orders.filter((o) => !o.prn);
+export const planBld = () => state.work.bld.orders;
+
+export function planTabsRow(tab) {
+  return `
+    <div class="sort-row memo-tabs" role="tablist">
+      ${PLAN_TABS.map(([k, label]) => `<button class="sort-chip${tab === k ? ' on' : ''}" data-act="plan-tab" data-t="${k}" role="tab" aria-selected="${tab === k}">${label}</button>`).join('')}
+    </div>`;
+}
+
+export function planBody(tab, meds, bld) {
+  return `${tab !== 'bld' ? medPlanList(meds) : ''}${tab !== 'med' ? bldPlanList(bld) : ''}`;
+}
+
+export const PLAN_ACTIONS = {
+  'plan-tab': (t) => {
+    state.planTab = t.dataset.t;
+    rerender();
   },
-  actions: {
-    'hdr-back': () => pop(),
-    'hdr-menu': () => go('navmenu'),
-    tab: (t) => {
-      state.planTab = t.dataset.t;
-      rerender();
-    },
-  },
-});
+};
