@@ -203,10 +203,13 @@ register('vpatient', {
       <div class="screen-body scroll vpatient">
         ${patientCard({ prn: state.orders.some((o) => o.prn) })}
         <section class="dcard">
-          <div class="dcard-head"><h3 class="dcard-title">음성간호메모<small>총 ${total}건</small></h3>${pending ? chip(`확인대기 ${pending}건`, 'purple') : ''}</div>
+          <div class="dcard-head">
+            <span class="l"><h3 class="dcard-title">음성간호메모<small>총 ${total}건</small></h3></span>
+            <span class="r">${pending ? chip(`확인대기 ${pending}건`, 'purple') : ''}</span>
+          </div>
+          ${memoTabsRow(tab)}
+          ${memoBody(tab)}
         </section>
-        ${memoTabsRow(tab)}
-        ${memoBody(tab)}
       </div>`;
   },
   actions: {

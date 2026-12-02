@@ -42,8 +42,9 @@ const CARE_KINDS = ['med', 'bld', 'trf'];
 /**
  * 투약/채혈/수혈 긴급 카드: 같은 환자의 여러 건도 한 장으로 합쳐 보여준다. 담당환자(MY환자) · 업무메뉴 진입과
  * 똑같이 항상 care3(통합 화면)로 들어간다(2026-12-02 요청: 세 진입점의 프로세스를 통일) — 준비된 업무가
- * 1개뿐이어도 care3 화면이 알아서 그 업무 하나만 보여준다. 칩의 '외 N건'은 알림이 울린 건수가 아니라 실제
- * 오더 상태(`taskStatus`)로 센다 — 투약만 경과 알림이 울렸어도 채혈이 따로 대기 중이면 '외 1건'으로 보여준다.
+ * 1개뿐이어도 care3 화면이 알아서 그 업무 하나만 보여준다. 칩의 '외N건'은 알림이 울린 건수가 아니라 실제
+ * 오더 상태(`taskStatus`)로 센다 — 투약만 경과 알림이 울렸어도 채혈이 따로 대기 중이면 '외1건'으로 보여준다.
+ * 칩 글자는 카드 폭에 맞춰 최소화(2026-12-02 요청): '오더' 생략, '분 경과'→'분경과', '외 N건'→'외N건'.
  */
 function careCard(care) {
   const [lead] = care;
@@ -58,7 +59,7 @@ function careCard(care) {
             ${meta([p.bed, p.detail])}
             <span class="ucard-dx">${esc(p.dx)}</span>
           </span>
-          ${chip(workable > 1 ? `${text} 외 ${workable - 1}건` : text, lead.tone)}
+          ${chip(workable > 1 ? `${text} 외${workable - 1}건` : text, lead.tone)}
         </button>`;
 }
 
@@ -106,9 +107,12 @@ function urgentTab() {
 }
 
 /* ---------------- MY환자: 이름 / 위치 / 업무 정렬 ---------------- */
-// one row per sample patient; the chip is their 마지막 처리 업무 (updated when a task is finished)
+// one row per sample patient; `last`(마지막 처리 업무)의 `task`는 '업무' 정렬에만 쓰고, 칩 자체는 남은 오더
+// 업무 수로 바꿔 보여준다(2026-12-02 요청: 완료 표시 대신 '남은 업무 N건', 없으면 칩 자체를 안 보여줌).
 const myPatients = () =>
   PATIENTS.map((p) => ({ id: p.id, name: fullName(p), meta: [p.bed, p.detail], sex: p.sex, ...state.pt[p.id].last }));
+/** 남은 오더 업무 수: 투약·채혈·수혈 중 실제로 대기 중인 것만 센다(투약 PRN만 남은 건 제외, 활력징후는 오더가 아니라 제외). */
+const ordersLeft = (pid) => CARE_KINDS.filter((k) => taskStatus(k, pid).tone === 'wait').length;
 
 const SORTS = [
   ['name', '이름'],
@@ -134,14 +138,15 @@ const sortRow = () =>
 
 const myRows = () =>
   sortedPatients()
-    .map(
-      (p) => `
+    .map((p) => {
+      const left = ordersLeft(p.id);
+      return `
         <button class="myrow" data-key="${esc(p.name)}" data-act="my-patient" data-pid="${p.id}">
           <img class="myrow-ava" src="${asset3d(p.sex === 'f' ? 'avatar-female' : 'avatar-male')}" alt="">
           <span class="myrow-body"><span class="myrow-name">${esc(p.name)}</span>${meta(p.meta)}</span>
-          ${chip(p.chip, p.tone)}
-        </button>`,
-    )
+          ${left ? chip(`${left}건`, 'blue') : ''}
+        </button>`;
+    })
     .join('');
 
 function myTab() {

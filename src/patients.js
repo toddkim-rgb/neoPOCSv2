@@ -272,7 +272,7 @@ export const PATIENTS = [
       med('o3', { bar: 'procedure', name: '온단세트론주 4mg/2ml', code: 'D6003', prn: true }),
     ],
     blood: () => [tube('b1', 'CBC', '1711150000051', 'EDTA 3ml', 'B6001')],
-    // 긴급 처리 업무: 수혈 오더 30분 경과
+    // 긴급 처리 업무: 수혈 30분경과
     trf: () => [product('t1', 'Leduction Filtered Red Cell', ['0918039311', '0918039312'], 'A+', 'T6001')],
     vitals: vitals('13:00', N2, { SBP: 112, DBP: 70, PR: 92, RR: 18, BT: 37.6, SpO2: 97 }, { BT: 'warn' }),
     memos: () => [
@@ -319,10 +319,10 @@ export function profileOf(p) {
 // `elapsed`(경과, 분) · `dueIn`(임박까지 남은 분): 긴급 처리 업무 정렬 기준 (2026-11-27 요청) — 경과가 큰 카드 우선,
 // 같으면 임박(dueIn)이 작은 카드 우선. 정렬에만 쓰이고 화면의 chip 문구(알람 설정 분)는 그대로 둔다.
 export const URGENT = [
-  { menu: 'med', pid: '21212457', icon: 'uc-pill', chip: (m) => `투약 오더 ${m}분 경과`, tone: 'blue', elapsed: 52 },
-  { menu: 'med', pid: '20733345', icon: 'uc-pill', chip: (m) => `투약 오더 ${m}분 경과`, tone: 'blue', elapsed: 41 },
-  { menu: 'med', pid: '21033456', icon: 'uc-pill', chip: (m) => `투약 오더 ${m}분 경과`, tone: 'blue', elapsed: 33 },
-  { menu: 'vital', pid: '20655321', icon: 'uc-vital', chip: () => '이상치 재확인 필요', tone: 'green', elapsed: 24, dueIn: 10 },
-  { menu: 'vital', pid: '20876654', icon: 'uc-vital', chip: () => '이상치 재확인 필요', tone: 'green', elapsed: 16, dueIn: 15 },
-  { menu: 'trf', pid: '20812233', icon: 'uc-blood', chip: (m) => `수혈 오더 ${m}분 경과`, tone: 'blue', elapsed: 9 },
+  { menu: 'med', pid: '21212457', icon: 'uc-pill', chip: (m) => `투약 ${m}분경과`, tone: 'blue', elapsed: 52 },
+  { menu: 'med', pid: '20733345', icon: 'uc-pill', chip: (m) => `투약 ${m}분경과`, tone: 'blue', elapsed: 41 },
+  { menu: 'med', pid: '21033456', icon: 'uc-pill', chip: (m) => `투약 ${m}분경과`, tone: 'blue', elapsed: 33 },
+  { menu: 'vital', pid: '20655321', icon: 'uc-vital', chip: () => '이상치 재확인', tone: 'green', elapsed: 24, dueIn: 10 },
+  { menu: 'vital', pid: '20876654', icon: 'uc-vital', chip: () => '이상치 재확인', tone: 'green', elapsed: 16, dueIn: 15 },
+  { menu: 'trf', pid: '20812233', icon: 'uc-blood', chip: (m) => `수혈 ${m}분경과`, tone: 'blue', elapsed: 9 },
 ];

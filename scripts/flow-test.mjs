@@ -631,7 +631,7 @@ try {
     quick: [...document.querySelectorAll('.shortcut span')].map((e) => e.textContent).join(' / '),
   }));
   console.log('hub after settings:', hub);
-  if (!hub.head.includes('5건') || !hub.chips.includes('수혈 오더 20분 경과') || hub.pids.includes('21212457')) throw new Error('alarm settings not applied to 긴급 처리 업무');
+  if (!hub.head.includes('5건') || !hub.chips.includes('수혈 20분경과') || hub.pids.includes('21212457')) throw new Error('alarm settings not applied to 긴급 처리 업무');
   if (!hub.quick.endsWith('신체계측')) throw new Error('quick slot 4 not applied');
   // 2026-11-27: 투약/채혈/수혈 긴급 카드도 통합 — 업무명은 전부 '투/채/수'로 보이고(V/S만 따로)
   if (hub.tasks !== '투/채/수 / 투/채/수 / V/S / V/S / 투/채/수') throw new Error(`긴급 card 업무명: ${hub.tasks}`);
@@ -804,8 +804,9 @@ try {
 
   // MY환자 → 강태우 → 업무 선택 시트
   await goMy();
+  // 2026-12-02 요청: MY환자 칩은 마지막 처리 업무 대신 남은 오더 업무 수 — 정민호는 수혈만 끝나서 투약(대기)+채혈(대기) 2건 남음
   const jmhChip = await page.$eval('.myrow[data-pid="20812233"] .gchip', (e) => e.textContent);
-  if (jmhChip !== '수혈시작') throw new Error(`정민호 MY chip: ${jmhChip}`);
+  if (jmhChip !== '2건') throw new Error(`정민호 MY chip: ${jmhChip}`);
   await tap('.myrow[data-pid="20733345"]', 'my-ktw');
   const ktwRows = await sheetRows();
   console.log('강태우 업무:', ktwRows);

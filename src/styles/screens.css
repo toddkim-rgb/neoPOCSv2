@@ -257,6 +257,10 @@ html.kb .scr-login-id .entry-link {
   position: absolute;
   top: 12px;
   right: 12px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 14px;
 }
 .meta {
   font-size: 14px;
@@ -3122,7 +3126,7 @@ html.shot .cam-sway {
 .vpatient {
   padding-top: 10px;
   padding-bottom: 24px;
-  gap: 0;
+  gap: 10px;
 }
 .vpatient > * {
   flex: 0 0 auto;
