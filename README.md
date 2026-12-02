@@ -9,7 +9,7 @@ Figma 디자인을 그대로 옮긴 클릭형 프로토타입입니다. 웹(HTML
 |---|---|
 | 공유 주소 | **https://neo-poc-sv2.vercel.app** (GitHub `toddkim-rgb/neoPOCSv2`의 `main`에 올리면 자동 반영) |
 | 휴대폰으로 열기 | 휴대폰 브라우저에서는 **화면을 꽉 채워** 보입니다(APK와 같은 배치, PC · 태블릿은 412×892 액자 그대로). **안드로이드**는 처음 화면을 누를 때 주소창까지 숨기는 **전체화면**으로 바뀝니다(뒤로가기 제스처로 해제). **아이폰 Safari**는 전체화면을 지원하지 않아 공유 → **홈 화면에 추가**로 열면 주소창 없이 앱처럼 뜹니다(안드로이드도 홈 화면에 추가 가능). `?pc` 를 붙이면 휴대폰에서도 액자 화면입니다. |
-| 설치 파일 | `release/neoPOCS-prototype-v0.5.0.apk` (버전 **0.5.0**, PDA · Android 폰 설치용, 릴리스 서명) |
+| 설치 파일 | `release/neoPOCS-prototype-v2.5.0.apk` (버전 **2.5.0**, PDA · Android 폰 설치용, 릴리스 서명) |
 | 패키지명 | `com.softbowl.neopocs.prototype` · 앱 이름 `neo POCS` |
 | 지원 OS | Android 7.0 이상 (대상 기기: Point Mobile MF52e, Android 15) |
 | 서명 | 릴리스 서명 (전용 키 `android/keystore/`, 비밀번호는 `android/keystore.properties`) |

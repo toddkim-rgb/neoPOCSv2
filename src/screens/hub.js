@@ -245,6 +245,21 @@ function menuTab() {
 /* ---------------- paging: dots + horizontal swipe ---------------- */
 const stageRatio = () => document.getElementById('stage').getBoundingClientRect().width / PAGE_W;
 
+/**
+ * AI 커맨드바(`.hub-foot`)가 퀵메뉴·탭 내용을 가리지 않도록, 설계값(150px/16px)이 아니라 실제 렌더된 위치로
+ * 매번 다시 잰다(2026-12-02 요청) — 실제 기기(APK, WebView)에서는 `#stage`의 `zoom` 처리가 웹 미리보기와 달라
+ * AI 커맨드바가 퀵메뉴 위에 겹쳐 보이는 문제가 있었다. `stageRatio()`와 같은 방식으로 실제 렌더 비율을 구해
+ * 디자인 px로 바꿔 `--foot-clear`에 저장하면, `.hub-body`/`.tab-urgent`의 padding-bottom이 이를 그대로 쓴다.
+ */
+function syncFootGap() {
+  const foot = document.querySelector('.scr-hub .hub-foot');
+  if (!foot) return;
+  const r = stageRatio();
+  const gap = window.innerHeight - foot.getBoundingClientRect().top + 8; // +8px 여유
+  document.documentElement.style.setProperty('--foot-clear', `${(gap / r).toFixed(2)}px`);
+}
+window.addEventListener('resize', syncFootGap);
+
 function goTab(id) {
   state.hubTab = id;
   const el = document.querySelector('.scr-hub');
@@ -330,6 +345,7 @@ register('hub', {
     attachSwipe(el);
     mountAiBar(el, params);
     onHubTab(goTab);
+    syncFootGap();
   },
   actions: {
     ...AI_ACTIONS,

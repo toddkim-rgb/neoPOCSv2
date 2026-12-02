@@ -161,9 +161,11 @@ html.kb .scr-login-id .entry-link {
 }
 
 /* ---------- hub (SSol neo-hub-welcome-01) ---------- */
+/* `--foot-clear`(hub.js가 AI 커맨드바의 실제 렌더 높이+위치로 매번 재계산)가 150px 가정 대신 쓰인다 — 실제
+   기기(WebView)에서 계산이 어긋나 AI 커맨드바가 퀵메뉴를 가리던 문제(2026-12-02) 수정, JS 전이면 150px 유지. */
 .hub-body {
   padding-top: 0;
-  padding-bottom: 150px;
+  padding-bottom: var(--foot-clear, 150px);
 }
 .hub-hello {
   flex: 0 0 auto;
@@ -188,7 +190,7 @@ html.kb .scr-login-id .entry-link {
 /* 환자카드가 많아도 4.5장까지만 보이고 이 영역만 스크롤 (퀵메뉴는 영향받지 않는 고정 영역, 2026-11-27 요청) */
 .tab-urgent {
   overflow: hidden;
-  padding-bottom: 16px; /* 퀵메뉴가 고정이라 다른 탭처럼 AI 커맨드바만큼의 여백(150px)이 필요 없음 */
+  padding-bottom: var(--foot-clear, 16px);
 }
 .ucards-scroll {
   flex: 0 1 auto;
