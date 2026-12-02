@@ -373,11 +373,11 @@ try {
   if (doneTitle !== '수행 완료') throw new Error(`done title: ${doneTitle}`);
   const doneLabel = await page.$eval('.done-task-label', (e) => e.textContent);
   if (doneLabel !== '채혈') throw new Error(`done task label: ${doneLabel}`);
-  // 통합 업무로 시작했으므로: 확인 → 남은 업무(투약·수혈)가 이어붙은 care3 화면으로 복귀
+  // 2026-12-02 요청(재요청): 일부(채혈)만 수행해도 남은 투약·수혈이 있든 없든 매번 나간다 — 업무메뉴로
+  // 시작했으므로 확인 → 환자허브가 아니라 다음 환자의 팔찌 스캔 화면(care3 잠금 상태)으로 돌아간다.
   await tap('[data-act="ok"]', 'bld-scan-again');
   await expect('care3');
-  if (await page.$('[data-care="bld"]')) throw new Error('채혈하기 should disappear from care3 once done');
-  if (!(await page.$('[data-act="care-scan"]'))) throw new Error('투약·수혈이 남아있으면 공용 스캔 버튼이 계속 있어야 함');
+  if (!(await page.$('.pcard.locked'))) throw new Error('업무메뉴로 시작한 care3는 수행 완료 후 팔찌 스캔 화면으로 돌아가야 함');
   await tap('[data-act="hdr-back"]', 'bld-leave');
   await tap('.dlg [data-sheet-act="ok"]', 'hub-from-bld');
   await expect('hub');
@@ -860,28 +860,29 @@ try {
   await expect('caredone');
   const ktwDone = await page.$$eval('.done-task-label', (els) => els.map((e) => e.textContent));
   if (ktwDone.join(',') !== '투약') throw new Error(`강태우 2차 인증 완료 후 완료 화면 라벨: ${ktwDone}`);
-  // 통합 업무 중 하나(투약)만 끝났을 뿐: 확인 → 환자허브가 아니라 남은 업무가 이어붙은 care3 화면으로
-  await tap('[data-act="ok"]', 'ktw-care3-again');
+  // 2026-12-02 요청(재요청): 일부(투약)만 수행해도 남은 채혈이 있든 없든 매번 나간다 — MY환자로 시작했으므로
+  // 확인 → 환자허브가 아니라 바로 그 탭(MY환자)으로 돌아간다. 남은 채혈은 강태우를 다시 선택해 들어와 처리한다.
+  await tap('[data-act="ok"]', 'ktw-hub-after-med');
+  await expect('hub');
+  if ((await hubTab()) !== 'my') throw new Error('MY환자로 시작한 care3는 수행 완료 후 그 탭으로 돌아가야 함');
+
+  // 강태우를 다시 선택해 들어와 남은 채혈을 처리 (환자 재선택 — 통합화면에 머물지 않음)
+  await tap('.myrow[data-pid="20733345"]', 'my-ktw-2');
+  await tap('.sheet .task-opt[data-k="care3"]', 'ktw-care3-2');
   await expect('care3');
-  // 투약은 PRN 처방이 남아 있어 완료 후에도 섹션이 계속 보임(기존부터 있던 동작) — 투약(다시 스캔 대기)·채혈 2개가
-  // 함께 남아 있으니 공용 스캔 버튼 하나로 채혈관을 읽고(임박순으로 채혈이 먼저), 채혈 섹션으로 바로 마무리
-  if (!(await page.$('[data-care="bld"]'))) throw new Error('강태우: 채혈 섹션이 이어붙어 있어야 함');
-  if (await page.$('[data-care="bld"] [data-act="scan-tube"], [data-care="med"] [data-act="scan-drug"]')) {
-    throw new Error('복수 업무: 업무별 스캔 버튼이 없어야 함');
-  }
-  await tap('[data-act="care-scan"]', 'ktw-bld-tube');
-  // 채혈 하나만 준비돼도 업무 리스트가 아니라 하단 공용 영역의 수행 버튼(care-perform)으로 마친다(2026-12-02 요청)
-  // — 그래서 완료 화면도 단독 화면(wdone)이 아니라 공용 완료 화면(caredone)으로 통일된다.
+  if (!(await page.$('.pcard.locked'))) throw new Error('강태우 재진입: should open locked');
+  await tap('[data-act="scan-patient"]', 'ktw-care3-wristband-2');
+  await expect('care3');
+  if (!(await page.$('[data-care="bld"]'))) throw new Error('강태우: 채혈 섹션이 남아 있어야 함');
+  await scanWedge('B2001'); // 강태우의 채혈관 바코드: 어느 업무인지(채혈) 스스로 알아보고 채혈 업무로 진행
   if (await page.$('[data-care="bld"] [data-act="blood-confirm"]')) throw new Error('채혈 확인 버튼이 업무 리스트 안에 남아있음');
   await tap('[data-act="care-perform"]', 'ktw-bld-done');
   await expect('caredone');
+  const ktwBldDone = await page.$eval('.done-task-label', (e) => e.textContent);
+  if (ktwBldDone !== '채혈') throw new Error(`강태우 채혈 완료 화면 라벨: ${ktwBldDone}`);
   await tap('[data-act="ok"]', 'ktw-bld-ok');
-  await expect('care3');
-  if (await page.$('[data-care="bld"]')) throw new Error('강태우 채혈 should disappear from care3 once done');
-  // 업무가 투약 하나만 남으면 공용 스캔 버튼은 사라지고 그 업무의 스캔 버튼이 다시 보임
-  if (!(await page.$('[data-care="med"] [data-act="scan-drug"]'))) throw new Error('업무가 하나만 남으면 그 업무의 스캔 버튼이 다시 보여야 함');
-  if (await page.$('[data-act="care-scan"]')) throw new Error('업무가 하나뿐이면 공용 스캔 버튼이 없어야 함');
-  await leaveToHub('ktw-leave');
+  await expect('hub');
+  if ((await hubTab()) !== 'my') throw new Error('강태우 채혈 완료 후에도 MY환자 탭으로 돌아가야 함');
 
   // 업무 메뉴로 시작한 투약 → 바코드 스캔 화면; another wristband there switches the patient (덮어쓰기)
   await command('투약');
@@ -982,15 +983,11 @@ try {
   console.log('문가은 공용 수행 완료:', mgeDone);
   if (mgeDone.length !== 2 || mgeDone[0].label !== '채혈' || mgeDone[1].label !== '투약') throw new Error(`공용 수행 완료 카드: ${JSON.stringify(mgeDone)}`);
   if (!mgeDone[0].input.includes('Ca, Mg, P') || !mgeDone[1].input.includes('글루콘산칼슘')) throw new Error(`공용 수행 완료 입력값: ${JSON.stringify(mgeDone)}`);
-  await tap('[data-act="ok"]', 'mge-care3-after-bld');
-  await expect('care3'); // 투약은 PRN 처방이 남아 있어 그대로 이어붙어 있음
-  if (await page.$('[data-care="bld"]')) throw new Error('문가은 채혈 should disappear from care3 once done');
-  // 업무가 투약 하나만 남으면 공용 스캔 버튼은 사라지고 그 업무의 스캔 버튼이 다시 보임(2026-11-30 패턴과 동일)
-  if (!(await page.$('[data-care="med"] [data-act="scan-drug"]'))) throw new Error('업무가 하나만 남으면 그 업무의 스캔 버튼이 다시 보여야 함');
-  if (await page.$('[data-act="care-scan"]')) throw new Error('업무가 하나뿐이면 공용 스캔 버튼이 없어야 함');
-  await tap('[data-act="hdr-back"]', 'mge-leave');
-  await tap('.dlg [data-sheet-act="ok"]', 'mge-hub');
+  // 2026-12-02 요청(재요청): PRN(투약)만 남아도 '다 했다'고 보고 통합화면에 머물지 않고 바로 환자허브로 —
+  // MY환자로 시작했으므로 그 탭으로 돌아간다.
+  await tap('[data-act="ok"]', 'mge-hub-after-batch');
   await expect('hub');
+  if ((await hubTab()) !== 'my') throw new Error('MY환자로 시작한 care3는 수행 완료 후 그 탭으로 돌아가야 함');
   await goMy();
   await tap('.myrow[data-pid="21033456"]', 'my-mge-2');
   const mgeRows = await sheetRows();

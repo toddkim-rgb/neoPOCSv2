@@ -98,6 +98,10 @@ export const state = {
   settings: defaultSettings(), // 사용자설정 — kept across logins, cleared by 로그아웃
   room: ROOMS[0], // 주사실 설정 (= 근무위치, 사용자 정보에 표시)
   care3Scanned: false, // 투약/채혈/수혈 통합 업무: 환자 팔찌를 이미 스캔했는지
+  // 투약/채혈/수혈 통합 업무가 끝났을 때 어디로 돌아갈지: 'hub'(환자허브·MY환자에서 환자를 골라 시작 → 완료 후
+  // 그 탭으로) · 'menu'(업무메뉴·AI 커맨드바·스캔으로 시작 → 완료 후 다음 환자의 팔찌 스캔 화면). care3 안에서는
+  // `origin`을 항상 'care3'로 써버려 ham(2차 인증) 화면이 어디로 취소할지 구분하므로, 최종 복귀처는 따로 둔다.
+  careEntry: 'menu',
   memoTab: 'all', // 전체 | 수행별 | 병동라운딩
   memoGroupClosed: new Set(), // 전체 탭에서 접은 그룹(type) — 기본은 전부 펼침
   planTab: 'all', // 금일 처방 플랜 카드 — 전체 | 투약 | 채혈

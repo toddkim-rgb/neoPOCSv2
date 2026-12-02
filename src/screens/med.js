@@ -19,6 +19,7 @@ import {
 import { closeSwipes } from '../swipe.js';
 import { feedback } from '../feedback.js';
 import { startBag, careForceFinishTrf } from './transfuse.js';
+import { careRestart } from './work.js';
 import { openPhotoSheet } from './vitals.js';
 
 /* ---------------- scan simulation ---------------- */
@@ -732,8 +733,9 @@ register('done', {
 function toScan() {
   resetPatient();
   if (state.origin === 'hub') return backTo('hub');
-  // 투약/채혈/수혈 통합 업무 (2026-11-27 요청): 한 건을 마치면 그 환자의 남은 업무 카드 목록으로 돌아간다.
-  if (state.origin === 'care3') return backTo('care3');
+  // 투약/채혈/수혈 통합 업무: 한 건을 마치면(남은 업무가 있어도) 환자허브·MY환자는 그 탭으로, 업무메뉴 등은
+  // 팔찌 스캔 화면으로 바로 나간다 — careRestart()와 같은 정책 (2026-12-02 요청, 재요청으로 수정).
+  if (state.origin === 'care3') return state.careEntry === 'hub' ? backTo('hub') : careRestart();
   backTo('task');
   replace('scan', {}, 'fade');
 }

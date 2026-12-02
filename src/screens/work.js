@@ -24,7 +24,7 @@ import { icon } from '../icons.js';
 import { patientTitle, PATIENT, NURSE, DEMO_DATE, VITAL_STEP, bloodType, doneAt, doneWho } from '../data.js';
 import { PATIENTS, DEFAULT_PID, patientByCode } from '../patients.js';
 import {
-  state, resetWork, selectPatient, completeTask, taskStatus, trfUnits, unitStatus, trfNext, trfLeft, recordVitals, pendingOrders, commitAdministration,
+  state, resetWork, resetPatient, selectPatient, completeTask, taskStatus, trfUnits, unitStatus, trfNext, trfLeft, recordVitals, pendingOrders, commitAdministration,
   careChainStart,
 } from '../state.js';
 import {
@@ -916,8 +916,9 @@ register('wdone', {
 export function toWorkScan(kind) {
   resetWork();
   if (state.origin === 'hub') return backTo('hub');
-  // 투약/채혈/수혈 통합 업무 (2026-11-27 요청): 한 건을 마치면 그 환자의 남은 업무 카드 목록으로 돌아간다.
-  if (state.origin === 'care3') return backTo('care3');
+  // 투약/채혈/수혈 통합 업무: 한 건을 마치면(남은 업무가 있어도) 환자허브·MY환자는 그 탭으로, 업무메뉴 등은
+  // 팔찌 스캔 화면으로 바로 나간다 — careRestart()와 같은 정책 (2026-12-02 요청, 재요청으로 수정).
+  if (state.origin === 'care3') return state.careEntry === 'hub' ? backTo('hub') : careRestart();
   backTo(kind === 'vital' ? 'vital' : 'wtask', { kind });
   replace('wscan', { kind }, 'fade');
 }
@@ -1094,17 +1095,33 @@ function careUnlock() {
 }
 
 /**
- * '투약/채혈/수혈' 진입점. `pid` 없이(메뉴·퀵메뉴) 들어오면 팔찌 스캔부터, 끝나면 환자허브 긴급 탭으로 돌아간다.
- * `pid`로(MY환자 업무 선택 시트) 들어오면 그 환자가 미리 선택된 채(여전히 팔찌 스캔은 다시 거침) 시작하고,
- * 끝나면 환자허브(원래 있던 MY환자 탭)로 돌아간다.
- * `scanned: true`(스캔 화면에서 팔찌를 이미 읽고 들어온 경우, quick.js)면 팔찌를 다시 묻지 않고 바로 열린다.
+ * '투약/채혈/수혈' 진입점. `pid` 없이(메뉴·AI 커맨드바) 들어오면 팔찌 스캔부터, 끝나면 다음 환자의 팔찌 스캔
+ * 화면으로 돌아간다. `pid`로(환자허브 긴급 카드·MY환자 업무 선택 시트) 들어오면 그 환자가 미리 선택된 채(여전히
+ * 팔찌 스캔은 다시 거침) 시작하고, 끝나면 환자허브(원래 있던 탭)로 돌아간다.
+ * `scanned: true`(스캔 화면에서 팔찌를 이미 읽고 들어온 경우, quick.js)면 팔찌를 다시 묻지 않고 바로 열린다 —
+ * 이 경우도 '그 업무의 바코드 스캔 화면'으로 돌아가는 쪽이라 `entry`로 'menu'를 명시해 넘겨받는다.
  */
-export function startCare3(pid, { scanned = false } = {}) {
+export function startCare3(pid, { scanned = false, entry } = {}) {
   if (pid) selectPatient(pid);
   if (scanned) careUnlock();
   else state.care3Scanned = false;
   state.origin = 'care3';
+  state.careEntry = entry || (pid ? 'hub' : 'menu');
   go('care3', { pid: pid || null });
+}
+
+/**
+ * 업무메뉴·AI 커맨드바·스캔으로 시작한(환자허브를 거치지 않은) 투약/채혈/수혈에서 업무를 하나 마쳤을 때: 환자허브로
+ * 가지 않고 다음 환자의 팔찌 스캔 화면(이 화면 자체의 잠금 상태)으로 돌아간다 — 투약·채혈·수혈 단독 화면의
+ * toScan()·toWorkScan()과 같은 동작. **그 환자에게 다른 업무가 남아 있어도 통합화면에 계속 머물지 않고 매번
+ * 나간다** — 더 할 일이 있으면 환자허브·환자리스트(또는 다시 팔찌 스캔)에서 그 환자를 다시 선택해 들어온다
+ * (2026-12-02 요청, 재요청으로 "일부만 수행해도 매번 나간다"로 수정).
+ */
+export function careRestart() {
+  resetPatient();
+  resetWork();
+  state.care3Scanned = false;
+  replace('care3', { pid: null }, 'fade');
 }
 
 /**
@@ -1123,7 +1140,10 @@ register('caredone', {
     <div class="screen-foot">${button('확인', 'ok')}</div>`,
   actions: {
     'patient-detail': () => go('detail'),
-    ok: () => backTo('care3'),
+    // 이 환자에게 다른 업무가 남아 있어도 통합화면에 계속 머물지 않고 바로 원래 복귀처로 — 환자허브·MY환자는
+    // 있던 탭, 업무메뉴·AI 커맨드바·스캔은 다음 환자의 팔찌 스캔 화면. 남은 업무는 환자를 다시 선택해 들어와
+    // 처리한다 (2026-12-02 요청, 재요청으로 "일부만 수행해도 매번 나간다"로 수정).
+    ok: () => (state.careEntry === 'hub' ? backTo('hub') : careRestart()),
   },
 });
 
@@ -1239,10 +1259,9 @@ register('care3', {
       if (!next) return toast('혈액백의 혈액번호와 혈액제제 바코드를 먼저 스캔해 주세요.');
       return state.work.trf.checked[next.o.id] ? startBag(true) : startCheck('trf');
     },
-    'care-done': (t, { pid } = {}) => {
-      if (!pid) state.hubTab = 'urgent'; // 메뉴로 시작했으면 긴급 탭으로, MY환자로 시작했으면 있던 탭 그대로
-      backTo('hub');
-    },
+    // 환자허브(긴급 카드)·MY환자로 시작했으면 있던 탭 그대로 환자허브로, 업무메뉴·AI 커맨드바·스캔으로 시작했으면
+    // 환자허브로 가지 않고 다음 환자의 팔찌 스캔 화면으로 (2026-12-02 요청, state.careEntry).
+    'care-done': () => (state.careEntry === 'hub' ? backTo('hub') : careRestart()),
   },
   onBack: () => {
     confirmReset('hub');

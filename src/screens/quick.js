@@ -43,7 +43,7 @@ export function quickScan(code) {
     const pid = p?.id || state.pid;
     selectPatient(pid);
     // 투약/채혈/수혈 통합 카드: 팔찌는 이미 읽었으므로 care3도 다시 묻지 않고 바로 연다
-    return openTaskSheet(pid, { onTask: (kind) => (kind === 'care3' ? startCare3(pid, { scanned: true }) : startScanned(kind, pid)) });
+    return openTaskSheet(pid, { onTask: (kind) => (kind === 'care3' ? startCare3(pid, { scanned: true, entry: 'menu' }) : startScanned(kind, pid)) });
   }
   if (label.kind === 'med') return handleMedScan(c);
   if (label.kind === 'trf') return handleWorkScan('trf', c);
