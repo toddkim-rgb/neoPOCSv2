@@ -314,7 +314,7 @@ html.kb .scr-login-id .entry-link {
 }
 .shortcuts {
   flex: 0 0 auto;
-  margin: 25px -2px 0;
+  margin: 12px -2px 0;
   display: flex;
   justify-content: space-between;
 }
@@ -468,7 +468,7 @@ html.kb .scr-login-id .entry-link {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(var(--sb) + 24px);
+  bottom: calc(var(--sb) + 8px);
   padding: 0 16px;
   pointer-events: none;
 }
@@ -512,7 +512,7 @@ html.shot .ai-chips {
   display: flex;
   justify-content: center;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   pointer-events: none;
 }
 .hub-dots i {
