@@ -4,8 +4,11 @@ import { PATIENTS, DEFAULT_PID, URGENT, patientById, profileOf } from './patient
 /** 사용자설정 defaults (design: 투약·수혈 알림 on 30분, 퀵메뉴 투약/채혈/활력/산모아기, 2차인증 on, 자동 로그아웃 30분). */
 export function defaultSettings() {
   const on = { med: true, bld: true, trf: true, vital: true }; // 투약/채혈/수혈 알림 통합(2026-11-27 요청) — 하나의 버튼이라 셋 다 같은 기본값
+  // 수혈 '오더 경과' 알림(긴급 처리 업무 카드 표시 기준)은 2026-12-07 요청으로 투약·채혈과 분리되어 다른 기본값(15분)을
+  // 따로 가짐(상세 알림 설정에서 '수혈 경과'로 표시) — 수혈 시작 후 15분 체크 알람(transfuse.js의 CHECK_MIN)과는 별개.
+  const min = { trf: 15 };
   return {
-    alarms: Object.fromEntries(MENU_GROUPS.flatMap((g) => g.items.map((i) => [i.key, { on: !!on[i.key], min: 30 }]))),
+    alarms: Object.fromEntries(MENU_GROUPS.flatMap((g) => g.items.map((i) => [i.key, { on: !!on[i.key], min: min[i.key] || 30 }]))),
     open: { perform: true }, // 메뉴별 알림 설정: expanded groups
     quick: [...DEFAULT_QUICK],
     autoLogout: 30,
@@ -148,6 +151,16 @@ export function resetWork() {
   state.work.bld.tubes = [];
   state.work.vital.values = null;
   state.work.vital.scan = { patient: false };
+}
+
+/**
+ * 투약 바코드 스캔만 초기화(환자 확인·업무 화면은 그대로 유지) — '약물 투약하기'·'금일 처방 플랜' 카드의
+ * 초기화 버튼(2026-12-08 요청, '환자정보 초기화'보다 좁은 범위: 팔찌는 다시 스캔하지 않음).
+ */
+export function resetMedScan() {
+  state.orders.forEach((o) => (o.excl = null));
+  state.scan.drug = false;
+  state.ham = null;
 }
 
 /** 고위험 이중확인 (약물 · 수혈): 1차 = logged-in nurse, 2차 = whoever tags their RFID badge. */

@@ -18,7 +18,7 @@ import { voiceButton, openVoiceInput, flashVoiced } from '../vvoice.js';
 import { feedback } from '../feedback.js';
 
 const MIN = 60000;
-const CHECK_MIN = 15; // 수혈 시작 15분 뒤 중간 체크
+const CHECK_MIN = 15; // 수혈 시작 15분 뒤 중간 체크 (사용자설정의 '수혈 경과' 오더 알림과는 다른, 수혈 진행 중 체크 타이머 — 고정값)
 const ALARM_MS = 15000; // 시연: 15초 뒤 알람 (화면의 시각은 15분 기준)
 export const REACTIONS = ['발열 (1℃ 이상 상승)', '오한', '두드러기 · 가려움', '호흡곤란', '흉통 · 요통', '저혈압 · 빈맥'];
 

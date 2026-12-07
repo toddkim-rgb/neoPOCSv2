@@ -120,7 +120,7 @@ export const doneCards = (rows) => donePatientCard() + doneTaskCard(rows);
 // `scanWarn`: the patient was matched from a prescription but their wristband is not scanned yet.
 // 환자 이름 · 등록번호 sit in the patient box, not the header (요청: the hub header shows the nurse, so a name up
 // there was confusing); the header shows the 업무명 instead.
-export const patientName = () => `<span class="pn">${esc(PATIENT.name)}</span><span class="pid">${PATIENT.id}</span>`;
+export const patientName = () => `<span class="pn">${esc(PATIENT.name)}</span><span class="pid">(${PATIENT.id})</span>`;
 
 /** Screens without the patient box: one line with 이름 · 등록번호 · 병상 · 상세정보. */
 export const patientLine = () => `
@@ -128,20 +128,24 @@ export const patientLine = () => `
 
 // 환자허브에서 고른 환자의 업무 (투약 · 채혈 · 수혈 · 활력징후, 2026-11-23): locked = 팔찌 스캔 전, 환자정보 비활성
 // (흐리게 · '환자 미확인') → confirmed = 팔찌 스캔 후, 환자정보 활성 (✓ 환자 확인)
+// 2026-12-07 Figma neo-vital-task-01 반영: 이름+배지 한 줄 · 병상정보/상세정보 한 줄 · 주진단명 한 줄의 간결한 캡슐형으로 재구성
+// (기존 4행 k/v 카드 대신 모든 업무 화면 공통 적용).
 export const patientCard = ({ prn = false, scanWarn = false, act = 'patient-detail', confirmed = false, locked = false } = {}) => `
   <div class="pcard${scanWarn ? ' warn' : ''}${confirmed ? ' ok' : ''}${locked ? ' locked' : ''}"${act ? ` data-act="${act}" role="button" aria-label="환자 상세 보기"` : ''}>
-    <div class="pcard-name">${patientName()}${confirmed ? `<span class="pcard-ok">${icon.check}환자 확인</span>` : ''}${locked ? '<span class="pcard-lock">환자 미확인</span>' : ''}${act ? `<span class="pcard-go">${icon.chevronRight}</span>` : ''}</div>
-    <div class="pcard-row"><span class="k">상세정보</span><span>${PATIENT.detail}</span></div>
-    <div class="pcard-row"><span class="k">병상정보</span><span>${PATIENT.bed}</span></div>
-    <div class="pcard-row"><span class="k">주진단명</span><span>${esc(PATIENT.dx)}</span></div>
-    <div class="pcard-row last"><span class="k">주의사항</span>
+    <div class="pcard-name">
+      ${patientName()}
+      ${confirmed ? `<button class="pcard-ok" data-act="reset-scan" aria-label="환자정보 초기화">${icon.refresh}</button>` : ''}
+      ${locked ? '<span class="pcard-lock">환자 미확인</span>' : ''}
       <span class="mini">
         ${PATIENT.infections.length ? `<span class="mini-badge infection">${icon.infection}</span>` : ''}
         ${PATIENT.allergies.length ? `<span class="mini-badge allergy">${icon.allergy}</span>` : ''}
         ${!PATIENT.infections.length && !PATIENT.allergies.length && !prn ? '<span class="mini-none">없음</span>' : ''}
         ${prn ? `<button class="mini-badge prn" data-act="prn-info" aria-label="PRN 처방 안내">${icon.medCross}</button>` : ''}
+        ${act ? `<span class="pcard-go">${icon.chevronRight}</span>` : ''}
       </span>
     </div>
+    <div class="pcard-row"><span>${PATIENT.bed}</span><i></i><span>${esc(PATIENT.detail)}</span></div>
+    <div class="pcard-row dx">주진단 : ${esc(PATIENT.dx)}</div>
     ${
       scanWarn
         ? `<div class="scan-warn"><img src="${asset3d('warning-yellow')}" alt=""><span><b class="otext">환자 스캔</b><span>환자 스캔 작업이 이행되지않았습니다.</span></span></div>`
@@ -218,7 +222,7 @@ export function medGroups(orders) {
   return groups;
 }
 
-export function medList({ interactive = false, title = '약물 투약하기', chips = true, orders = state.orders, hint = '' } = {}) {
+export function medList({ interactive = false, title = '약물 투약하기', chips = true, orders = state.orders, hint = '', showReset = false } = {}) {
   const groupsOf = (list) =>
     medGroups(list)
       .map(
@@ -247,7 +251,10 @@ export function medList({ interactive = false, title = '약물 투약하기', ch
     <div class="medlist">
       <div class="medlist-head">
         <span class="l"><span class="medlist-title gtext">${esc(title)}</span>${chipHtml}</span>
-        ${badge(`총 ${active.length}건`, 'count-grad')}
+        <span class="r">
+          ${badge(`총 ${active.length}건`, 'count-grad')}
+          ${showReset ? `<button class="medlist-reset" data-act="reset-med-scan" aria-label="처방 스캔 초기화">${icon.refresh}</button>` : ''}
+        </span>
       </div>
       ${hint}
       <div class="meds">${groups}</div>

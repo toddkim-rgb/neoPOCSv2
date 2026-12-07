@@ -1237,6 +1237,21 @@ html.shot .wave i {
 .dcard-head .r {
   flex: 0 0 auto;
 }
+/* '금일 처방 플랜' 머리: 펼침/접힘 버튼 + 처방 스캔 초기화 아이콘 (2026-12-08 요청) */
+.dcard-head-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
 .ai-label {
   display: flex;
   align-items: center;
@@ -2436,19 +2451,14 @@ html.shot .cam-sway {
 .vreset {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid var(--c-gray);
+  border: 1px solid var(--c-muted);
   border-radius: 4px;
   background: var(--c-badge);
-  font-size: 12px;
-  line-height: 13px;
-  color: var(--c-text);
-}
-.vreset svg {
-  width: 12px;
-  height: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-badge-text);
 }
 .vgrid2 {
   display: grid;
@@ -2544,6 +2554,136 @@ html.shot .cam-sway {
   color: var(--c-gray);
 }
 
+/* ---------- 활력징후: 항목별 한 줄 카드 (2026-12-07 Figma neo-vital-task-01) — .vt-cell/.vgrid2(수혈 15분 체크 등)와
+   별개의 클래스라, 기존 2열 카드는 그대로 둔 채 work.js의 vitalCell()·vitals.js의 OCR 검토 화면에만 적용된다. */
+.vlist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vt-row {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--c-white);
+  box-shadow: var(--shadow1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vt-row .vt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vt-row .vt-k {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--c-slate);
+}
+.vt-row .vt-mid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vstep svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.vt-row .vval {
+  width: 100px;
+  min-width: 0;
+  padding: 6px 0;
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  outline: 0;
+  background: var(--c-white);
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--c-text);
+  text-align: center;
+}
+.vt-row .vval:focus {
+  border-color: var(--c-slate);
+}
+.vt-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vdelta {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--c-badge);
+  color: var(--c-badge-text);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.vdelta.up {
+  background: var(--c-danger-bg-2);
+  color: var(--c-danger-text);
+}
+.vdelta.down {
+  background: var(--c-info-bg);
+  color: var(--c-info-text);
+}
+.vt-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.vt-meta .vt-ts {
+  color: var(--c-gray);
+}
+.vt-meta .vt-prevval {
+  color: var(--c-slate);
+  font-weight: 500;
+}
+.vt-meta .vt-prevval b {
+  font-weight: 700;
+}
+.vt-meta .vt-prevval b.danger {
+  color: var(--c-danger-text);
+}
+.vt-meta .vt-prevval b.warn {
+  color: var(--c-warn);
+}
+/* 측정 시간: 날짜(평범한 텍스트) + 그라데이션 알약(아이콘 + 시각, 탭하면 변경) */
+.vfoot-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vtime-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: var(--grad-green);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--c-white);
+}
+.vtime-btn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--c-white);
+}
+
 /* ---------- 투약: a chosen patient's list before the wristband scan (locked) ---------- */
 .task-lock .lock-hint {
   margin: 0;
@@ -2591,10 +2731,12 @@ html.shot .cam-sway {
   font-size: 15px;
   color: #b4bcc8;
 }
-.vt-cell.voiced {
+.vt-cell.voiced,
+.vt-row.voiced {
   animation: voiced 1.4s ease;
 }
-.vt-cell.nudge {
+.vt-cell.nudge,
+.vt-row.nudge {
   animation: nudge 0.36s ease;
 }
 @keyframes voiced {
@@ -2603,32 +2745,6 @@ html.shot .cam-sway {
     box-shadow: 0 0 0 2px var(--c-blue), var(--shadow1);
     background: #eef7fd;
   }
-}
-.vtime-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  margin: -4px 0 -4px -4px;
-  padding: 0 4px;
-  border-radius: 6px;
-  font-size: 13px;
-  line-height: 14px;
-  color: var(--c-gray);
-}
-.vtime-btn b {
-  font-weight: 700;
-  color: var(--c-blue-deep);
-}
-.vtime-btn svg {
-  width: 14px;
-  height: 14px;
-  color: var(--c-blue-deep);
-}
-.vtime-btn svg:last-child {
-  width: 12px;
-  height: 12px;
-  color: var(--c-gray);
 }
 /* 측정 시간 변경 다이얼로그: '실시간' 배지 + 10분 단위 −/+ 한 줄 (2026-11-30 Figma neo-vital-time-01) */
 .vtime-tag {
@@ -2678,18 +2794,24 @@ html.shot .cam-sway {
   align-items: center;
   gap: 2px;
   height: 22px;
-  padding: 0 8px 0 5px;
+  padding: 0 8px;
+  border: 1px solid var(--c-green);
   border-radius: 11px;
-  background: var(--grad);
-  font-size: 12px;
-  line-height: 13px;
-  font-weight: 600;
-  color: var(--c-white);
-  box-shadow: 0 1px 4px rgba(46, 88, 160, 0.25);
+  background: var(--c-white);
 }
 .vvoice-btn svg {
   width: 14px;
   height: 14px;
+  color: var(--c-green-deep);
+}
+.vvoice-btn span {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  background-image: var(--grad-green);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }
 .vcard-head .l .vphoto-btn {
   margin-left: 2px;
@@ -2894,6 +3016,10 @@ html.shot .cam-sway {
   background: var(--c-white);
   overflow: hidden;
 }
+/* 펼친 분류 카드는 그 분류 색 테두리로 감쌈 (2026-12-07 요청) — 색 자체는 JS의 style="border-color:" 로 지정 */
+.set-card.open {
+  border: 1.5px solid;
+}
 .set-ghead {
   display: flex;
   align-items: center;
@@ -2931,11 +3057,24 @@ html.shot .cam-sway {
   line-height: 18px;
   color: var(--c-text);
 }
-.set-row.sub {
-  padding-left: 32px;
-  background: var(--c-surface);
-  font-size: 14px;
-  line-height: 16px;
+/* 메뉴별 알림 설정: 경과 시간 설정이 있는 줄의 라벨 — 누르면 상세 알림 설정 화면으로 이동 (2026-12-07 neo-nav-setting-02) */
+.set-row-lbl {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  font-size: 16px;
+  line-height: 18px;
+  color: var(--c-text);
+}
+.set-row-lbl svg {
+  width: 18px;
+  height: 18px;
+  color: var(--c-gray);
+}
+/* 상세 알림 설정: 카드 안 줄들만 있고 머리글이 없어 첫 줄의 구분선은 생략 */
+.det-card .set-row:first-child {
+  border-top: 0;
 }
 .set-row.solo {
   height: 48px;

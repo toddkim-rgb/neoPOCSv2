@@ -25,7 +25,7 @@ import { state, completeTask, selectPatient, recordVitals } from '../state.js';
 import { askPatient } from '../patientscan.js';
 import { voiceButton, openVoiceInput, flashVoiced } from '../vvoice.js';
 import { feedback } from '../feedback.js';
-import { prevLine, prevValues, prevVital, fillVital, vitalCell, stepValue, valueWidth } from './work.js';
+import { prevLine, prevValues, prevVital, fillVital, vitalCell, stepValue } from './work.js';
 import { artSvg, openPurposeSheet } from './photo.js';
 import sceneUrl from '../assets/img/icu-bedside.jpg';
 import screenUrl from '../assets/img/monitor-screen.jpg';
@@ -946,7 +946,7 @@ function fillFromPhoto() {
   const low = read.filter((f) => f.conf < LOW_CONF).map((f) => f.k);
   const miss = OCR_FIELDS.filter((f) => !f.read).map((f) => f.k);
   flashVoiced(
-    '.vt-cell',
+    '.vt-row',
     read.map((f) => f.k),
     `모니터에서 ${read.length}개 항목을 인식했습니다.${low.length ? ` ${low.join(', ')} 값을 확인해 주세요.` : ''}${miss.length ? ` (미인식 ${miss.join(', ')})` : ''}`,
   );
@@ -1081,14 +1081,14 @@ register('vreview', {
         <section class="vcard">
           <div class="vcard-head">
             <span class="l"><span class="vcard-title">활력징후</span>${voiceButton()}</span>
-            <button class="vreset" data-act="vreset">초기화 ${icon.refresh}</button>
+            <button class="vreset" data-act="vreset">초기화</button>
           </div>
           <p class="ocr-note${pending ? ' warn' : ''}">${
             pending
               ? `${icon.error}<span>확인 필요 ${pending}건 · 수정하거나, 맞으면 '확인 필요'를 눌러 주세요</span>`
               : `${icon.checkCircle}<span>값을 눌러 수정할 수 있습니다. 비워 두면 미측정으로 저장됩니다</span>`
           }</p>
-          <div class="vgrid2">${OCR_FIELDS.map((f) => fieldCell(f, o)).join('')}</div>
+          <div class="vlist">${OCR_FIELDS.map((f) => fieldCell(f, o)).join('')}</div>
           <div class="vcard-foot"><span>${MEASURED.date.slice(5).replace('-', '/')} ${MEASURED.time}</span><span>${NURSE.label} (${NURSE.no})</span></div>
         </section>
       </div>
@@ -1109,7 +1109,6 @@ register('vreview', {
           state.vocr.edited[k] = p.v !== readOf(f, state.vocr);
           input.value = p.v;
           input.className = `vval ${flagOf(k, p.v) || ''}`;
-          input.style.width = `${valueWidth(p.v)}px`;
         }
         input.select();
         input.dataset.focused = '1';
@@ -1129,7 +1128,6 @@ register('vreview', {
         // update colour/flag live without re-rendering (keeps the keyboard open)
         const flag = flagOf(k, input.value);
         input.className = `vval ${flag || ''}`;
-        input.style.width = `${valueWidth(input.value)}px`;
       });
       input.addEventListener('change', () => rerender());
       input.addEventListener('keydown', (e) => {
@@ -1180,7 +1178,7 @@ register('vreview', {
             if (!o.edited[k]) o.checked[k] = true;
           }
           rerender();
-          flashVoiced('.vt-cell', Object.keys(vals));
+          flashVoiced('.vt-row', Object.keys(vals));
         },
       }),
     'review-ok': () => {
@@ -1193,7 +1191,7 @@ register('vreview', {
       if (pending.length) {
         toast(`확인 필요 항목 ${pending.length}건을 확인해 주세요.`);
         pending.forEach((f) => {
-          const cell = document.querySelector(`.vt-cell[data-k="${f.k}"]`);
+          const cell = document.querySelector(`.vt-row[data-k="${f.k}"]`);
           cell?.classList.remove('nudge');
           void cell?.offsetWidth;
           cell?.classList.add('nudge');

@@ -4,7 +4,7 @@
 // with '+ 추가' (media.js, this patient: no wristband scan), newest first; a tapped item opens with its memo.
 // 임상관찰기록 (2026-11-30 Figma 반영): 항목별 한 줄(값 + 미니 트렌드 + 정상/주의/경고 배지) 목록.
 import { register, go, pop, rerender } from '../router.js';
-import { confirmReset } from './med.js';
+import { confirmReset, confirmMedScanReset } from './med.js';
 import { header, aiBarButton, AI_BAR_ACTIONS, esc, patientName } from '../ui.js';
 import { icon } from '../icons.js';
 import { PATIENT, ALLERGY_KO, INFECTION_KO, PRN_CATALOG } from '../data.js';
@@ -123,10 +123,13 @@ function planSection() {
   const tab = state.planTab;
   return `
     <section class="dcard">
-      <button class="dcard-head" data-act="toggle-plan" aria-expanded="${open}">
-        <h3 class="dcard-title">금일 처방 플랜<small>총 ${total}건</small></h3>
-        <span class="chev">${open ? icon.arrowUp : icon.arrowDown}</span>
-      </button>
+      <div class="dcard-head plan-head">
+        <button class="dcard-head-btn" data-act="toggle-plan" aria-expanded="${open}">
+          <h3 class="dcard-title">금일 처방 플랜<small>총 ${total}건</small></h3>
+          <span class="chev">${open ? icon.arrowUp : icon.arrowDown}</span>
+        </button>
+        ${state.scan.drug ? `<button class="medlist-reset" data-act="reset-med-scan" aria-label="처방 스캔 초기화">${icon.refresh}</button>` : ''}
+      </div>
       ${open ? `${planTabsRow(tab)}${planBody(tab, meds, bld)}` : ''}
     </section>`;
 }
@@ -181,6 +184,7 @@ register('detail', {
       state.detailOpen.plan = !state.detailOpen.plan;
       rerender();
     },
+    'reset-med-scan': () => confirmMedScanReset(),
     ...MEMO_ACTIONS,
     ...PLAN_ACTIONS,
   },

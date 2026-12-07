@@ -198,10 +198,26 @@ try {
   if (!(await page.$('.task-drug .tube-hint')) || !(await page.$('.pcard.ok .pcard-ok'))) throw new Error('after the wristband: 환자 확인 + 투약 바코드 스캔 안내');
   if (await page.$('.task-drug [data-act="status-sheet"], .task-drug .mswipe')) throw new Error('the 투약 list stays inactive until the 투약 바코드');
   if ((await footBtns()) !== '투약 바코드 스캔') throw new Error(`투약 바코드 button: ${await footBtns()}`);
+  // 2026-12-08: 환자카드 'ok' 아이콘(.pcard-ok)을 누르면 '환자정보 초기화' 확인 팝업(기존 뒤로가기와 같은 다이얼로그)
+  await tap('.pcard-ok', 'pcard-ok-open');
+  await expectDialog('환자정보 초기화');
+  await tap('.dlg [data-sheet-act="cancel"]', 'pcard-ok-cancel');
+  await expect('task');
   // 투약 플로우 변경 (2026-11-27): 투약 바코드를 스캔하면 바로 2차 인증으로 넘어가지 않고 약정보가 활성화된 목록을 보여준다
   await tap('[data-act="scan-drug"]', 'drug-scan');
   await expect('task');
   if (!(await page.$('.task-b'))) throw new Error('the drug scan should activate the 투약 list');
+  // 2026-12-08: '약물 투약하기' 머리의 처방 스캔 초기화(.medlist-reset)는 환자 확인은 그대로 두고 투약 바코드 스캔만 되돌림
+  if (!(await page.$('.medlist-reset'))) throw new Error('투약 바코드 스캔 후 처방 스캔 초기화 아이콘이 보여야 함');
+  await tap('.medlist-reset', 'medlist-reset-open');
+  await expectDialog('처방 스캔 초기화');
+  await tap('.dlg [data-sheet-act="ok"]', 'medlist-reset-ok');
+  await expect('task');
+  if (!(await page.$('.task-drug .tube-hint')) || !(await page.$('.pcard.ok .pcard-ok'))) throw new Error('처방 스캔 초기화 후에도 환자 확인은 그대로 유지되어야 함');
+  if (await page.$('.medlist-reset')) throw new Error('처방 스캔 초기화 후에는 그 아이콘이 다시 숨어야 함 (투약 바코드 재스캔 전)');
+  await tap('[data-act="scan-drug"]', 'drug-scan-again');
+  await expect('task');
+  if (!(await page.$('.task-b'))) throw new Error('재스캔 후 다시 투약 list가 활성화되어야 함');
   // AI 커맨드바 '동작 예시' (2026-12-01 Figma 반영): 기본은 그라데이션 알약 버튼, 누르면 흰 입력창 바 + 바로가기
   // 3종으로 바뀐다(바로 이동하지 않음). 다시 누르면 알약 버튼으로 되돌아간다.
   await tap('.ai-cta', 'ai-bar-open');
@@ -265,6 +281,14 @@ try {
   await sleep(400);
 
   await tap('.pcard[data-act="patient-detail"] .pcard-row', 'detail');
+  await expect('detail');
+  // 2026-12-08: '금일 처방 플랜' 카드 머리에도 투약 바코드가 스캔된 상태면 같은 처방 스캔 초기화 아이콘이 보임
+  // (클릭해도 카드가 펼쳐지지 않아야 함 — toggle-plan과 별개의 버튼)
+  if (!(await page.$('.plan-head .medlist-reset'))) throw new Error('환자상세 금일 처방 플랜에도 처방 스캔 초기화 아이콘이 있어야 함');
+  await tap('.plan-head .medlist-reset', 'detail-plan-reset-open');
+  await expectDialog('처방 스캔 초기화');
+  if (await page.$('.sort-chip')) throw new Error('초기화 아이콘을 눌렀다고 플랜 카드가 펼쳐지면 안 됨');
+  await tap('.dlg [data-sheet-act="cancel"]', 'detail-plan-reset-cancel');
   await expect('detail');
   await tap('[data-act="hdr-back"]', 'back-to-task');
   await expect('task');
@@ -499,23 +523,26 @@ try {
   // cells start empty, the previous record under each one
   const firstCells = await page.$$eval('.vval', (els) => els.map((e) => e.value).join(''));
   if (firstCells) throw new Error(`활력징후 cells should start empty: ${firstCells}`);
-  const prevSbp = await page.$eval('.vt-cell[data-k="SBP"] .vt-prev', (e) => e.textContent);
-  if (prevSbp !== '이전 118 · 09/17 15:30') throw new Error(`previous SBP: ${prevSbp}`);
+  const prevSbp = await page.$eval('.vt-row[data-k="SBP"] .vt-meta', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+  if (!prevSbp.includes('09/17 15:30') || !prevSbp.includes('직전') || !prevSbp.includes('118')) throw new Error(`previous SBP: ${prevSbp}`);
   if ((await page.$eval('.hdr-title', (e) => e.textContent)) !== '활력징후') throw new Error('활력징후 header should be the 업무명');
   // tapping an empty cell fills the previous value (selected, so typing replaces it)
   await page.click('.vval[data-k="DBP"]');
   await sleep(150);
   const dbpFilled = await page.$eval('.vval[data-k="DBP"]', (e) => [e.value, e.selectionStart, e.selectionEnd].join(','));
   if (dbpFilled !== '76,0,2') throw new Error(`tap should fill the previous DBP, selected: ${dbpFilled}`);
-  if (!(await page.$('.vt-cell[data-k="PR"] .vt-prev b.danger'))) throw new Error('a previous 경고 value should be red');
+  if (!(await page.$('.vt-row[data-k="PR"] .vt-prevval b.danger'))) throw new Error('a previous 경고 value should be red');
   await tap('[data-act="vstep"][data-k="SBP"][data-d="1"]', 'vital-sbp-plus'); // from the previous 118
   const sbp = await page.$eval('.vval[data-k="SBP"]', (e) => e.value);
   if (sbp !== '119') throw new Error(`SBP stepper: ${sbp}`);
+  // 변화량 배지: 118→119는 ▲ 상승(빨강), 아직 안 건드린 DBP는 '0mmHg'(직전과 동일, 2026-12-07 Figma neo-vital-task-01)
+  const sbpDelta = await page.$eval('.vt-row[data-k="SBP"] .vdelta', (e) => e.textContent + '|' + e.className);
+  if (!sbpDelta.startsWith('▲ 1mmHg') || !sbpDelta.includes('up')) throw new Error(`SBP 변화량 배지: ${sbpDelta}`);
   await page.click('.vval[data-k="BT"]', { clickCount: 3 });
   await page.type('.vval[data-k="BT"]', '39.2');
   await sleep(150);
-  const bt = await page.$eval('.vt-cell[data-k="BT"] .vflag-tag', (e) => e.textContent + '|' + e.className);
-  if (!bt.startsWith('경고')) throw new Error(`BT flag: ${bt}`);
+  const bt = await page.$eval('.vt-row[data-k="BT"] .vval', (e) => e.className);
+  if (!bt.includes('danger')) throw new Error(`BT flag: ${bt}`);
   // 측정 시간 변경: 가운데 다이얼로그, '실시간' 배지 + 10분 단위 −/+ (2026-11-30 Figma neo-vital-time-01)
   await tap('[data-act="time-sheet"]', 'vital-time-sheet');
   await expectDialog('측정 시간 변경');
@@ -616,7 +643,16 @@ try {
   await tap('.tgl[data-k="care"]', 'alarm-care-off');
   if ((await statOf()) !== '2건') throw new Error(`긴급처리업무 count after turning 투약/채혈/수혈 off: ${await statOf()}`);
   await tap('.tgl[data-k="care"]', 'alarm-care-on');
-  await tap('.vstep[data-act="alarm-min"][data-k="care"][data-d="-1"]', 'alarm-care-20');
+  // 2026-12-07: 경과 시간 설정은 목록 줄의 '>' 를 눌러 상세 알림 설정 화면에서 조정 (투약·채혈·수혈 각각 분리)
+  await tap('.set-row-lbl[data-k="care"]', 'alarm-detail-open');
+  await expect('alarm-detail');
+  const stepVOf = (k) => page.$eval(`.vstep[data-k="${k}"]`, (e) => e.closest('.stp').querySelector('.stp-v').textContent);
+  if ((await stepVOf('trf')) !== '15분') throw new Error(`수혈 경과 기본값: ${await stepVOf('trf')}`);
+  await tap('.vstep[data-act="alarm-min"][data-k="trf"][data-d="-1"]', 'alarm-trf-10');
+  if ((await stepVOf('trf')) !== '10분') throw new Error(`수혈 경과 after -1: ${await stepVOf('trf')}`);
+  if ((await stepVOf('med')) !== '30분') throw new Error(`투약 오더 경과는 수혈과 따로 움직여야 함: ${await stepVOf('med')}`);
+  await tap('[data-act="hdr-back"]', 'alarm-detail-back');
+  await expect('setting');
   await tap('.set-slot[data-i="3"]', 'slot4-depth1');
   await tap('.sheet .opt[data-v="measure"]', 'slot4-depth2');
   await tap('.sheet .opt[data-v="body"]', 'slot4-body');
@@ -631,7 +667,7 @@ try {
     quick: [...document.querySelectorAll('.shortcut span')].map((e) => e.textContent).join(' / '),
   }));
   console.log('hub after settings:', hub);
-  if (!hub.head.includes('5건') || !hub.chips.includes('수혈 20분경과') || hub.pids.includes('21212457')) throw new Error('alarm settings not applied to 긴급 처리 업무');
+  if (!hub.head.includes('5건') || !hub.chips.includes('수혈 10분경과') || hub.pids.includes('21212457')) throw new Error('alarm settings not applied to 긴급 처리 업무');
   if (!hub.quick.endsWith('신체계측')) throw new Error('quick slot 4 not applied');
   // 2026-11-27: 투약/채혈/수혈 긴급 카드도 통합 — 업무명은 전부 '투/채/수'로 보이고(V/S만 따로)
   if (hub.tasks !== '투/채/수 / 투/채/수 / V/S / V/S / 투/채/수') throw new Error(`긴급 card 업무명: ${hub.tasks}`);
@@ -686,7 +722,7 @@ try {
   const shownPatient = () =>
     page.evaluate(() => {
       const n = document.querySelector('#screens .screen .pn');
-      return n ? `${n.textContent}(${n.parentElement.querySelector('.pid').textContent})` : '';
+      return n ? `${n.textContent}${n.parentElement.querySelector('.pid').textContent}` : '';
     });
   const expectTitle = async (t) => {
     if (/\(\d{8}\)$/.test(t)) {
@@ -911,7 +947,7 @@ try {
   await scanWedge('P20876654');
   await expect('vital'); // the same wristband again: '이미 확인된 환자입니다.', values kept
   // the abnormal previous values are shown in colour (이상치 재확인)
-  if (!(await page.$('.vt-cell[data-k="SBP"] .vt-prev b.danger'))) throw new Error('안소율 previous SBP should be 경고');
+  if (!(await page.$('.vt-row[data-k="SBP"] .vt-prevval b.danger'))) throw new Error('안소율 previous SBP should be 경고');
   // 사진 입력: the monitor photo fills the cells it could read (BT is not on the monitor: stays empty)
   // .vphoto-btn specifically: the AI 커맨드바 '환자모니터' 칩도 같은 data-act지만 접혀 있다(2026-12-01 반영)
   await tap('.vphoto-btn', 'asy-photo');
@@ -1123,9 +1159,9 @@ try {
   if (await page.$('.pline')) throw new Error('patient should not show before the wristband scan');
   const again = await page.$eval('[data-act="retake"]', (e) => e.textContent);
   if (again !== '다른 사진 선택') throw new Error(`attach review button: ${again}`);
-  if (await page.$('.vt-cell[data-k="SBP"] .vt-prev')) throw new Error('이전 측정값 should wait for the patient');
+  if (await page.$('.vt-row[data-k="SBP"] .vt-meta')) throw new Error('이전 측정값 should wait for the patient');
   await voiceDemo('attach');
-  const ocrBt = await page.$eval('.vt-cell[data-k="BT"]', (e) => (e.querySelector('.vf-tag')?.className || '') + '|' + e.querySelector('.vval').value);
+  const ocrBt = await page.$eval('.vt-row[data-k="BT"]', (e) => (e.querySelector('.vf-tag')?.className || '') + '|' + e.querySelector('.vval').value);
   if (!ocrBt.includes('edited') || ocrBt.endsWith('|')) throw new Error(`voice should fill the unread 체온: ${ocrBt}`);
   await tap('[data-act="review-ok"]', 'attach-review-ok');
   await expectDialog('환자 팔찌 스캔');

@@ -13,7 +13,7 @@ import { icon } from '../icons.js';
 import { patientTitle, PATIENT, NURSE, NURSE2, TIME_SLOTS, STATUS_OPTIONS, HAM_CHECKS, TRF_CHECKS, bloodType, doneAt, doneWho } from '../data.js';
 import { PATIENTS, patientByCode, fullName } from '../patients.js';
 import {
-  state, resetPatient, resetWork, newHamCheck, commitAdministration, highAlertOrders, pendingOrders, excludedOrders, selectPatient, TASK_LABEL,
+  state, resetPatient, resetWork, resetMedScan, newHamCheck, commitAdministration, highAlertOrders, pendingOrders, excludedOrders, selectPatient, TASK_LABEL,
   trfUnits, trfNext, careChainSettle,
 } from '../state.js';
 import { closeSwipes } from '../swipe.js';
@@ -164,7 +164,7 @@ export function medBody({ hideScan = false, hidePerform = false } = {}) {
   const administerBtn = hidePerform ? '' : button(hamPending() ? '2차 인증' : '투약수행', 'administer', { cta: true });
   const foot = scanBtn + administerBtn;
   return `
-    ${medList({ interactive: true })}
+    ${medList({ interactive: true, showReset: true })}
     ${foot ? `<div class="sticky-foot${scanBtn && administerBtn ? ' two-btns' : ''}">${foot}</div>` : ''}`;
 }
 
@@ -231,6 +231,26 @@ export function openMedDialog(kind, { then = 'hub', check = 'med' } = {}) {
 }
 
 export const confirmReset = (then) => openMedDialog('reset', { then });
+
+/** '약물 투약하기'·'금일 처방 플랜' 카드의 초기화 버튼(2026-12-08 요청): 팔찌 확인은 유지하고 투약 바코드 스캔만 초기화. */
+export function confirmMedScanReset() {
+  openDialog(
+    {
+      title: '처방 스캔 초기화',
+      desc: '스캔한 투약 바코드가 초기화됩니다.\n계속 진행하시겠습니까?',
+      buttons: [{ label: '취소', act: 'cancel', line: true }, { label: '확인', act: 'ok' }],
+    },
+    {
+      cancel: () => closeSheet(),
+      ok: () => {
+        closeSheet();
+        resetMedScan();
+        rerender();
+        toast('처방 스캔을 초기화했습니다.');
+      },
+    },
+  );
+}
 
 /**
  * The scanned patient has nothing to do in this menu: no order at all, or today's work is already done.
@@ -342,6 +362,7 @@ register('task', {
     'hdr-back': () => confirmReset('hub'),
     'hdr-menu': () => confirmReset('menu'),
     'reset-scan': () => confirmReset('hub'),
+    'reset-med-scan': () => confirmMedScanReset(),
     voice: () => {
       if (!state.scan.patient) return toast('환자 팔찌 스캔 후 음성간호메모를 진행할 수 있습니다.');
       state.voice.origin = 'task';

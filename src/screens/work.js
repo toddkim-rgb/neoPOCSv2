@@ -28,7 +28,7 @@ import {
   careChainStart,
 } from '../state.js';
 import {
-  openMedDialog, confirmReset, startCheck, openNoOrders, openScanSim, patientSims, FAIL_SIM, handleMedScan, medBody, administerMed, hamPending,
+  openMedDialog, confirmReset, confirmMedScanReset, startCheck, openNoOrders, openScanSim, patientSims, FAIL_SIM, handleMedScan, medBody, administerMed, hamPending,
   openTimeSheet, openStatusSheet, openExcludeSheet, undoExclude, firstOrder, drugSim, otherDrugSim,
 } from './med.js';
 import { flagOf, startCamera, openPhotoSheet } from './vitals.js';
@@ -561,11 +561,30 @@ export function fillVital(vals) {
   Object.assign(vitalValues(), vals);
 }
 const photoButton = () =>
-  `<button class="vvoice-btn vphoto-btn" data-act="vphoto" aria-label="모니터 사진으로 활력징후 입력">${icon.camera}<span>사진 입력</span></button>`;
+  `<button class="vvoice-btn vphoto-btn" data-act="vphoto" aria-label="모니터 사진으로 활력징후 입력">${icon.camera}<span>사진</span></button>`;
 export const prevLine = (k) => {
   const p = prevVital(k);
   return p ? `<span class="vt-prev">이전 <b class="${p.flag || ''}">${esc(p.v)}</b> · ${p.time}</span>` : '';
 };
+/** 항목 행 하단: 직전 측정 대비 변화량 배지(▲ 상승 · ▼ 하강 · 변화 없음/단위만) + '직전 값 · 측정 시각' 메타
+ * (2026-12-07 Figma neo-vital-task-01 반영). `showPrev`가 false면(vitals.js, 환자 미확인) 단위만 보여준다. */
+function vitalDelta(item, value, showPrev) {
+  const p = showPrev ? prevVital(item.k) : null;
+  const val = String(value).trim();
+  let dir = 'flat';
+  let text = item.unit;
+  if (p && val) {
+    const diff = Math.round((parseFloat(val) - parseFloat(p.v)) * 10) / 10;
+    if (diff) {
+      dir = diff > 0 ? 'up' : 'down';
+      text = `${dir === 'up' ? '▲' : '▼'} ${fmt(item.k, Math.abs(diff))}${item.unit}`;
+    } else {
+      text = `0${item.unit}`;
+    }
+  }
+  const meta = p ? `<span class="vt-meta"><span class="vt-ts">${p.time}</span><span class="vt-prevval">직전 <b class="${p.flag || ''}">${esc(p.v)}</b></span></span>` : '';
+  return `<div class="vt-bot"><span class="vdelta ${dir}">${text}</span>${meta}</div>`;
+}
 /** −/+ : from the value in the cell, or from the previous record when the cell is still empty. */
 export function stepValue(k, cur, d) {
   const base = parseFloat(cur);
@@ -575,12 +594,6 @@ export function stepValue(k, cur, d) {
 }
 const FLAG_LABEL = { danger: '경고', warn: '주의' };
 const fmt = (k, n) => (VITAL_STEP[k] < 1 ? n.toFixed(1) : String(Math.round(n)));
-/** Input width that hugs the number, like the design's centred values (Pretendard 20px digits ≈ 11.6px). */
-export const valueWidth = (v) => {
-  const t = String(v);
-  if (!t) return 34; // the '입력' placeholder
-  return Math.round(Math.max(2, t.replace(/\./g, '').length) * 11.6 + (t.match(/\./g) || []).length * 5 + 2);
-};
 const nowHHMM = () => {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -593,39 +606,38 @@ export const flagTag = (k, value) => {
   return [FLAG_LABEL[flag] || '정상', flag || 'ok'];
 };
 
-/** `extra`: more markup appended after the 이전 값 line (e.g. vitals.js's AI 인식 상태 tag).
- * `prev`: false hides the 이전 값 line (vitals.js, before its patient is known — prevLine would show the wrong patient's record). */
+/** `extra`: more markup appended after the 변화량 배지 행 (e.g. vitals.js's AI 인식 상태 tag).
+ * `prev`: false hides the 직전 값 비교(vitals.js, before its patient is known — prevVital would show the wrong patient's record);
+ * the 단위만 있는 배지는 그래도 보여준다. (2026-12-07 Figma neo-vital-task-01: 행 전체가 카드, 상단 배지 대신 값 색상으로 정상/주의/경고 표시) */
 export function vitalCell(item, value, { extra = '', prev = true } = {}) {
   const flag = flagOf(item.k, value);
-  const [label, cls] = flagTag(item.k, value);
   return `
-    <div class="vt-cell has-prev" data-k="${item.k}">
-      <div class="vt-top"><span class="vt-k">${item.k}</span><span class="vflag-tag ${cls}">${label}</span></div>
-      <div class="vt-mid">
-        <button class="vstep" data-act="vstep" data-k="${item.k}" data-d="-1" aria-label="${item.k} 감소">−</button>
-        <input class="vval ${flag || ''}" data-k="${item.k}" type="text" inputmode="decimal" value="${esc(value)}" placeholder="입력" style="width:${valueWidth(value)}px" aria-label="${item.k}" autocomplete="off">
-        <button class="vstep" data-act="vstep" data-k="${item.k}" data-d="1" aria-label="${item.k} 증가">+</button>
-        <span class="vunit">${item.unit}</span>
+    <div class="vt-row" data-k="${item.k}">
+      <div class="vt-top">
+        <span class="vt-k">${item.k}</span>
+        <div class="vt-mid">
+          <button class="vstep" data-act="vstep" data-k="${item.k}" data-d="-1" aria-label="${item.k} 감소">${icon.minus}</button>
+          <input class="vval ${flag || ''}" data-k="${item.k}" type="text" inputmode="decimal" value="${esc(value)}" placeholder="입력" aria-label="${item.k}" autocomplete="off">
+          <button class="vstep" data-act="vstep" data-k="${item.k}" data-d="1" aria-label="${item.k} 증가">${icon.add}</button>
+        </div>
       </div>
-      ${prev ? prevLine(item.k) : ''}
+      ${vitalDelta(item, value, prev)}
       ${extra}
     </div>`;
 }
 
-/** Updates one cell's colour and 정상/주의/경고 tag in place (keeps the keyboard open). */
+/** Updates one cell's colour and 변화량 배지를 제자리에서 갱신 (keeps the keyboard open). */
 function refreshCell(k) {
-  const cell = document.querySelector(`.vt-cell[data-k="${k}"]`);
+  const cell = document.querySelector(`.vt-row[data-k="${k}"]`);
   if (!cell) return;
   const value = vitalValues()[k];
   const flag = flagOf(k, value);
   const input = cell.querySelector('.vval');
   if (input.value !== value) input.value = value;
   input.className = `vval ${flag || ''}`;
-  input.style.width = `${valueWidth(value)}px`;
-  const tag = cell.querySelector('.vflag-tag');
-  const [label, cls] = flagTag(k, value);
-  tag.className = `vflag-tag ${cls}`;
-  tag.textContent = label;
+  const item = state.vitals.items.find((i) => i.k === k);
+  const bot = cell.querySelector('.vt-bot');
+  if (item && bot) bot.outerHTML = vitalDelta(item, value, true);
 }
 
 /* 측정 시간 변경: 가운데 다이얼로그, 10분 단위 −/+ (길게 누르면 빠르게) · '실시간' 배지로 지금 시각 적용 (2026-11-30 Figma neo-vital-time-01 반영) */
@@ -763,10 +775,10 @@ register('vital', {
         <section class="vcard">
           <div class="vcard-head">
             <span class="l"><span class="vcard-title">활력징후</span>${voiceButton()}${photoButton()}</span>
-            <button class="vreset" data-act="vreset">초기화 ${icon.refresh}</button>
+            <button class="vreset" data-act="vreset">초기화</button>
           </div>
-          <div class="vgrid2">${state.vitals.items.map((i) => vitalCell(i, values[i.k])).join('')}</div>
-          <div class="vcard-foot"><button class="vtime-btn" data-act="time-sheet" aria-label="측정 시간 변경">${icon.alarmOutline}<span>${DEMO_DATE} <b>${v.time}</b></span>${icon.chevronRight}</button><span>${NURSE.label} (${NURSE.no})</span></div>
+          <div class="vlist">${state.vitals.items.map((i) => vitalCell(i, values[i.k])).join('')}</div>
+          <div class="vcard-foot"><span class="vfoot-time">${DEMO_DATE.replace(/-/g, '.')}<button class="vtime-btn" data-act="time-sheet" aria-label="측정 시간 변경">${icon.alarmFill}<b>${v.time}</b></button></span><span>${NURSE.label} (${NURSE.no})</span></div>
         </section>
         ${locked ? scanPatientButton() : stickyButton('저장하기', 'save')}
       </div>`;
@@ -807,6 +819,7 @@ register('vital', {
     ...AI_BAR_ACTIONS,
     'hdr-back': () => confirmReset('hub'),
     'hdr-menu': () => confirmReset('menu'),
+    'reset-scan': () => confirmReset('hub'),
     voice: () => {
       if (!state.work.vital.scan.patient) return toast('환자 팔찌 스캔 후 음성간호메모를 진행할 수 있습니다.');
       state.voice.origin = 'vital';
@@ -838,7 +851,7 @@ register('vital', {
         onApply: (vals) => {
           Object.assign(vitalValues(), vals);
           rerender();
-          flashVoiced('.vt-cell', Object.keys(vals));
+          flashVoiced('.vt-row', Object.keys(vals));
         },
       }),
     // 빈 칸이 있어도 저장 (2026-11-23): 입력한 항목만 기록, 하나도 없으면 안내.
@@ -1188,6 +1201,7 @@ register('care3', {
     'hdr-back': () => confirmReset('hub'),
     'hdr-menu': () => confirmReset('menu'),
     'reset-scan': () => confirmReset('hub'),
+    'reset-med-scan': () => confirmMedScanReset(),
     'ai-scan': () => go('qscan'),
     'ai-photo': () => openPhotoSheet(),
     'patient-detail': () => go('detail'),

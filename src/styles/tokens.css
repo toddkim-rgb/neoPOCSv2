@@ -21,6 +21,13 @@
   --grad-cta: linear-gradient(90deg, #65c6e9 0%, #1878bc 100%);
   --grad-glow: rgba(101, 189, 233, 0.25);
 
+  --c-green: #a7de64;          /* 활력징후 음성/사진 배지 테두리, 측정시간 배지 (neo-vital-task-01) */
+  --c-green-deep: #37af8d;
+  --grad-green: linear-gradient(90deg, #a7de64 0%, #37af8d 100%);
+
+  --c-info-text: #4665ff;      /* 활력징후 변화량 배지 — 직전보다 낮아짐 */
+  --c-info-bg: #edf9ff;
+
   --c-danger: #ff5e5e;        /* narcotic badge, high-alert borders */
   --c-danger-text: #d05151;   /* TXT-Red — errors, NO tag, non-Y statuses */
   --c-danger-bg: #fff0f0;

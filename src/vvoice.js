@@ -13,7 +13,7 @@ const NAME = { SBP: '수축기', DBP: '이완기', PR: '맥박', RR: '호흡', B
 const EXAMPLE = '혈압 128에 82, 맥박 76, 호흡 18, 체온 36.8, 산소포화도 97';
 
 /** The mic pill in a vital card head. */
-export const voiceButton = () => `<button class="vvoice-btn" data-act="vvoice" aria-label="음성으로 활력징후 입력">${icon.mic}<span>음성 입력</span></button>`;
+export const voiceButton = () => `<button class="vvoice-btn" data-act="vvoice" aria-label="음성으로 활력징후 입력">${icon.mic}<span>음성</span></button>`;
 
 /* ---------------- parsing ---------------- */
 const KO = { 영: 0, 공: 0, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 륙: 6, 칠: 7, 팔: 8, 구: 9 };

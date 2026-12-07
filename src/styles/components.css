@@ -410,7 +410,7 @@ html.shot .screen {
   color: #3b9ad6;
 }
 
-/* ---------- patient summary card ---------- */
+/* ---------- patient summary card (2026-12-07 Figma neo-vital-task-01: 캡슐형 — 이름+배지 한 줄, 병상·상세정보/주진단명 각 한 줄) ---------- */
 .pcard {
   width: 100%;
   padding: 12px;
@@ -418,50 +418,49 @@ html.shot .screen {
   border-radius: var(--r-card);
   background: var(--c-surface);
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 /* 환자 이름 · 등록번호 (moved here from the header) */
 .pcard-name {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: 4px;
-  padding: 0 4px 8px;
-  border-bottom: 1px solid var(--c-line);
+  align-items: center;
+  gap: 4px;
 }
 .pn {
   font-size: 18px;
-  line-height: 21px;
+  line-height: 24px;
   font-weight: 700;
   color: var(--c-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pid {
-  font-size: 14px;
-  line-height: 16px;
-  color: var(--c-slate);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--c-text);
   font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
 }
-/* 환자 팔찌 확인됨 */
+/* 환자 팔찌 확인됨: 작은 그라데이션 원형 아이콘 */
 .pcard-ok {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  align-self: center;
-  height: 20px;
-  margin-left: auto;
-  padding: 0 8px 0 5px;
-  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 50%;
   background: var(--grad);
-  font-size: 12px;
-  line-height: 13px;
-  font-weight: 600;
+  box-shadow: var(--shadow1);
   color: var(--c-white);
 }
 .pcard-ok svg {
-  width: 13px;
-  height: 13px;
-}
-.pcard-ok + .pcard-go {
-  margin-left: 4px;
+  width: 16px;
+  height: 16px;
 }
 .pcard.ok {
   border-color: var(--c-blue);
@@ -481,9 +480,7 @@ html.shot .screen {
 .pcard-lock {
   display: inline-flex;
   align-items: center;
-  align-self: center;
   height: 20px;
-  margin-left: auto;
   padding: 0 8px;
   border-radius: 10px;
   background: var(--c-line);
@@ -491,16 +488,19 @@ html.shot .screen {
   line-height: 13px;
   font-weight: 600;
   color: var(--c-slate);
-}
-.pcard-lock + .pcard-go {
-  margin-left: 4px;
+  flex: 0 0 auto;
 }
 .pcard-go {
-  align-self: center;
   width: 18px;
   height: 18px;
-  margin-left: auto;
+  flex: 0 0 auto;
   color: var(--c-gray);
+}
+.pcard-name .mini {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
 }
 /* screens without the patient box: one line */
 .pline {
@@ -539,23 +539,18 @@ html.shot .screen {
 }
 .pcard-row {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding: 4px;
-  font-size: 14px;
-  line-height: 16px;
-  color: var(--c-text);
-}
-.pcard-row .k {
-  color: var(--c-gray);
-}
-.pcard-row.last {
   align-items: center;
-  padding: 4px 4px 0;
+  gap: 8px;
+  padding: 2px 4px;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--c-slate);
 }
-.pcard-row .mini {
-  display: flex;
-  gap: 4px;
+.pcard-row i {
+  align-self: center;
+  width: 1px;
+  height: 10px;
+  background: var(--c-line);
 }
 
 .pcard[role='button'] {
@@ -616,6 +611,28 @@ html.shot .screen {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.medlist-head .r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+/* '금일 처방 플랜'·'약물 투약하기' 목록 머리의 처방 스캔 초기화 아이콘 (2026-12-08 요청, 환자정보 초기화보다 좁은 범위) */
+.medlist-reset {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c-line);
+  color: var(--c-slate);
+}
+.medlist-reset svg {
+  width: 14px;
+  height: 14px;
 }
 .medlist-title {
   font-size: 15px;

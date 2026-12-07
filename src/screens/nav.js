@@ -13,6 +13,9 @@ import { wake } from '../pii.js';
 import { isNight, applyNight } from '../night.js';
 
 const ALARM_MIN = [10, 20, 30];
+// '수혈 경과' 알림(긴급 처리 업무 카드 표시 기준) 전용 범위 — 2026-12-07 요청: 투약·채혈 오더 경과와 분리된 기본값(15분).
+// 수혈 시작 후 15분 체크 알람(transfuse.js)과는 다른 설정이다.
+const TRF_MIN = [5, 10, 15, 20, 30];
 const LOGOUT_MIN = [10, 20, 30, 60];
 const PII_SEC = [0, 5, 10, 30, 60]; // 개인정보 자동 가림 (0 = 끄기)
 /** 야간모드: on / off (요청: 시간 설정 없이 스위치만) */
@@ -41,8 +44,28 @@ const stepper = (value, act, data) => `
 const stepIn = (list, cur, d) => list[Math.min(list.length - 1, Math.max(0, list.indexOf(cur) + d))];
 
 /* ---------------- 사용자설정 ---------------- */
-// 투약/채혈/수혈 통합 (2026-11-27 요청): 메뉴별 알림 설정의 오더 경과 알림도 셋을 하나의 버튼으로 묶는다(값은 항상 같이 움직임).
+// 투약/채혈/수혈 통합 (2026-11-27 요청): 메뉴별 알림 설정의 켜기/끄기는 셋을 하나의 버튼으로 묶는다(항상 같이 움직임).
+// 2026-12-07 요청(neo-nav-setting-02): 경과 시간 설정은 더 이상 목록 줄에 바로 펼치지 않고, 모든 줄의 '>' 를 눌러
+// 전용 '상세 알림 설정' 화면으로 들어가 거기서 조정한다(2026-12-07 재요청 — 처음엔 경과 설정이 있는 항목만 '>' 를
+// 붙였으나, 시안 이미지대로 모든 항목에 '>' 를 붙임). 경과 시간 설정이 없는 항목은 상세 화면에 토글만 보인다.
 const CARE_ALARM_KEYS = ['med', 'bld', 'trf'];
+const ALARM_DETAIL_CARE = {
+  label: '간호수행',
+  onKey: 'med', // med/bld/trf 토글은 항상 같은 값
+  rows: [
+    { k: 'med', label: '투약 오더 경과' },
+    { k: 'bld', label: '채혈 오더 경과' },
+    { k: 'trf', label: '수혈 경과' },
+  ],
+};
+/** k='care'(투약/채혈/수혈 묶음) 또는 MENU_ITEM의 키 — i.alarm이 있는 항목만 '상세 설정' 스테퍼를 가진다. */
+function detailOf(k) {
+  if (k === 'care') return ALARM_DETAIL_CARE;
+  const item = MENU_ITEM[k];
+  return { label: item.label, onKey: k, rows: item.alarm ? [{ k, label: item.alarm }] : [] };
+}
+const minListOf = (k) => (k === 'trf' ? TRF_MIN : ALARM_MIN);
+
 function alarmGroup(g) {
   const open = !!state.settings.open[g.key];
   const head = `
@@ -51,22 +74,64 @@ function alarmGroup(g) {
       <span class="chev${open ? ' open' : ''}">${icon.arrowDown}</span>
     </button>`;
   if (!open) return `<div class="set-card">${head}</div>`;
-  const careRow = () => {
-    const a = state.settings.alarms.med; // med/bld/trf는 항상 같은 값
-    const sub = a.on ? `<div class="set-row sub"><span>오더 경과 알림</span>${stepper(a.min, 'alarm-min', `data-k="care"`)}</div>` : '';
-    return `<div class="set-row"><span>투약/채혈/수혈</span>${toggle(a.on, 'alarm', `data-k="care"`)}</div>${sub}`;
+  const detailRow = (k, label) => {
+    const onKey = k === 'care' ? 'med' : k;
+    const a = state.settings.alarms[onKey];
+    return `
+      <div class="set-row">
+        <button class="set-row-lbl" data-act="alarm-detail" data-k="${k}"><span>${esc(label)}</span>${icon.chevronRight}</button>
+        ${toggle(a.on, 'alarm', `data-k="${k}"`)}
+      </div>`;
   };
   const rows = g.items
     .filter((i) => g.key !== 'perform' || !CARE_ALARM_KEYS.includes(i.key) || i.key === CARE_ALARM_KEYS[0])
-    .map((i) => {
-      if (g.key === 'perform' && i.key === CARE_ALARM_KEYS[0]) return careRow();
-      const a = state.settings.alarms[i.key];
-      const sub = a.on && i.alarm ? `<div class="set-row sub"><span>${i.alarm}</span>${stepper(a.min, 'alarm-min', `data-k="${i.key}"`)}</div>` : '';
-      return `<div class="set-row"><span>${esc(i.label)}</span>${toggle(a.on, 'alarm', `data-k="${i.key}"`)}</div>${sub}`;
-    })
+    .map((i) => (g.key === 'perform' && i.key === CARE_ALARM_KEYS[0] ? detailRow('care', ALARM_DETAIL_CARE.label) : detailRow(i.key, i.label)))
     .join('');
-  return `<div class="set-card open">${head}<div class="set-gbody" style="background:${g.color}14">${rows}</div></div>`;
+  return `<div class="set-card open" style="border-color:${g.color}">${head}<div class="set-gbody" style="background:${g.color}14">${rows}</div></div>`;
 }
+
+/* ---------------- 상세 알림 설정 (neo-nav-setting-02) ---------------- */
+register('alarm-detail', {
+  bg: 'gray',
+  render: ({ k }) => {
+    const d = detailOf(k);
+    const on = state.settings.alarms[d.onKey].on;
+    return `
+    ${header({ title: '상세 알림 설정', left: 'back', right: 'close' })}
+    <div class="screen-body scroll setting">
+      <div class="set-card set-row solo"><span>${esc(d.label)}</span>${toggle(on, 'alarm', `data-k="${k}"`)}</div>
+      ${
+        on && d.rows.length
+          ? `<p class="set-label">상세 설정</p>
+             <div class="set-card det-card">
+               ${d.rows.map((r) => `<div class="set-row"><span>${esc(r.label)}</span>${stepper(state.settings.alarms[r.k].min, 'alarm-min', `data-k="${r.k}"`)}</div>`).join('')}
+             </div>`
+          : ''
+      }
+    </div>`;
+  },
+  actions: {
+    'hdr-back': () => pop(),
+    'hdr-close': () => pop(),
+    alarm: (t) => {
+      const k = t.dataset.k;
+      if (k === 'care') {
+        const on = !state.settings.alarms.med.on;
+        CARE_ALARM_KEYS.forEach((key) => (state.settings.alarms[key].on = on));
+      } else {
+        const a = state.settings.alarms[k];
+        a.on = !a.on;
+      }
+      rerender();
+    },
+    'alarm-min': (t) => {
+      const k = t.dataset.k;
+      const a = state.settings.alarms[k];
+      a.min = stepIn(minListOf(k), a.min, Number(t.dataset.d));
+      rerender();
+    },
+  },
+});
 
 function slot(i) {
   const m = MENU_ITEM[state.settings.quick[i]];
@@ -130,17 +195,7 @@ register('setting', {
       }
       rerender();
     },
-    'alarm-min': (t) => {
-      const k = t.dataset.k;
-      if (k === 'care') {
-        const min = stepIn(ALARM_MIN, state.settings.alarms.med.min, Number(t.dataset.d));
-        CARE_ALARM_KEYS.forEach((key) => (state.settings.alarms[key].min = min));
-      } else {
-        const a = state.settings.alarms[k];
-        a.min = stepIn(ALARM_MIN, a.min, Number(t.dataset.d));
-      }
-      rerender();
-    },
+    'alarm-detail': (t) => go('alarm-detail', { k: t.dataset.k }),
     'auto-min': (t) => {
       state.settings.autoLogout = stepIn(LOGOUT_MIN, state.settings.autoLogout, Number(t.dataset.d));
       rerender();
