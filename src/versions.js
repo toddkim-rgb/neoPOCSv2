@@ -3,12 +3,30 @@
 // shared web URL without real app-store installs. A viewer who never changed it always runs the latest build.
 import { version as BUILD } from '../package.json';
 
-/** 버전 이력, newest first (dates and contents from the released builds). */
+/**
+ * 버전 이력, newest first (dates and contents from the released builds). `archive`: that version's frozen build kept
+ * next to this one (public/v2.5) — picking it opens the real old app instead of the 버전 변경 simulation.
+ */
 export const VERSIONS = [
+  {
+    v: '2.6.0',
+    date: '2026-12-09',
+    notes: [
+      '투약하기 · 채혈하기 · 수혈하기를 다시 업무별 메뉴로 분리 (v2.5의 투약/채혈/수혈 통합 화면은 보관본으로)',
+      '긴급 처리 업무 카드는 업무마다 한 장, MY환자 업무 선택은 투약 · 채혈 · 수혈 · 활력징후',
+      '메뉴별 알림: 투약 · 채혈 · 수혈이 각각 켜기/끄기와 경과 시간을 가짐',
+      '퀵메뉴 기본값: 투약하기 · 채혈하기 · 활력징후 · 산모아기확인',
+    ],
+  },
   {
     v: '2.5.0',
     date: '2026-11-27',
-    notes: ['로그인 화면 버전 표시를 줄바꿈 · 큰 글씨로 변경'],
+    archive: 'v2.5/index.html',
+    notes: [
+      '투약/채혈/수혈 통합 메뉴: 환자 팔찌 한 번으로 남은 업무를 한 화면에서 수행 (공용 스캔 · 수행 버튼)',
+      '환자상세 · AI 커맨드바 · 활력징후 화면 재구성, 사용자설정 상세 알림 설정',
+      '로그인 화면 버전 표시를 줄바꿈 · 큰 글씨로 변경',
+    ],
   },
   {
     v: '0.5.0',

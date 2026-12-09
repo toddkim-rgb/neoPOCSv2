@@ -100,19 +100,11 @@ export const state = {
   vphoto: null, // the photo being recorded: { kind, attach, shows, media, art, photo } + its record form
   settings: defaultSettings(), // 사용자설정 — kept across logins, cleared by 로그아웃
   room: ROOMS[0], // 주사실 설정 (= 근무위치, 사용자 정보에 표시)
-  care3Scanned: false, // 투약/채혈/수혈 통합 업무: 환자 팔찌를 이미 스캔했는지
-  // 투약/채혈/수혈 통합 업무가 끝났을 때 어디로 돌아갈지: 'hub'(환자허브·MY환자에서 환자를 골라 시작 → 완료 후
-  // 그 탭으로) · 'menu'(업무메뉴·AI 커맨드바·스캔으로 시작 → 완료 후 다음 환자의 팔찌 스캔 화면). care3 안에서는
-  // `origin`을 항상 'care3'로 써버려 ham(2차 인증) 화면이 어디로 취소할지 구분하므로, 최종 복귀처는 따로 둔다.
-  careEntry: 'menu',
   memoTab: 'all', // 전체 | 수행별 | 병동라운딩
   memoGroupClosed: new Set(), // 전체 탭에서 접은 그룹(type) — 기본은 전부 펼침
   planTab: 'all', // 금일 처방 플랜 카드 — 전체 | 투약 | 채혈
   detailOpen: { memo: false, plan: false }, // 환자상세 음성간호메모 · 금일 처방 플랜 카드 확장 여부 (2026-12-01 Figma 반영)
   doneInfo: null, // 투약 수행 완료 화면의 '수행 요약' 카드 — administerMed()가 o.now를 비우기 전에 기록 (2026-12-01 Figma 반영)
-  // 공용 수행 버튼이 2차 인증 등 별도 화면이 필요한 업무를 임박순으로 이어 처리할 때 쓰는 대기열 (2026-12-02 요청).
-  // { tasks: 지금까지 모은 [{label, rows}], queue: 아직 처리 안 한 업무 종류('med'|'trf') } — 중이 아니면 null.
-  careChain: null,
 };
 
 // orders · work (채혈·수혈·활력징후) · vitals (임상관찰기록) · memos always belong to the selected patient
@@ -141,7 +133,6 @@ export function selectPatient(id, { force = false } = {}) {
 
 /** Clears the scanned patient/prescription of 채혈 · 수혈 · 활력징후 (keeps their orders). */
 export function resetWork() {
-  state.careChain = null; // 업무를 다시 시작하면 공용 수행 버튼의 이어 처리 대기열도 비운다
   for (const k of ['bld', 'trf']) state.work[k].scan = { patient: false, drug: false };
   const t = state.work.trf;
   t.ham = null;
@@ -208,23 +199,6 @@ export function commitAdministration() {
   state.ham = null;
 }
 
-/**
- * 공용 수행 버튼의 2차 인증 (2026-12-02 요청, 같은 날 재요청: 2차 인증이 여러 건이어도 한 번만 수행한다) —
- * 별도 화면이 필요한 업무가 2개(투약·수혈)여도 실제 이중 인증 화면은 임박순으로 가장 먼저인 것 하나만 거치고,
- * 나머지는 그 인증으로 같이 확인된 것으로 보고 화면 없이 바로 마친다. `careChainStart`로 시작(`rest`는 화면
- * 없이 마칠 나머지 업무 종류)하고, 그 하나의 인증이 끝나면 `careChainSettle`에 결과를 건네 `rest`를 받는다.
- */
-export function careChainStart(tasks, rest) {
-  state.careChain = { tasks, rest: [...rest] };
-}
-export function careChainSettle(entry) {
-  const chain = state.careChain;
-  if (!chain) return null;
-  if (entry) chain.tasks.push(entry);
-  state.careChain = null;
-  return chain;
-}
-
 // a dose taken out of this round (o.excl) is neither given nor needs the 고위험 이중 인증
 export const highAlertOrders = () => state.orders.filter((o) => o.ham && o.now && !o.excl);
 export const pendingOrders = () => state.orders.filter((o) => o.now && !o.prn && !o.excl);
@@ -274,17 +248,6 @@ export function taskStatus(menu, id = state.pid) {
   return { ok: true, label: `${s.work.vital.plan} 예정`, tone: 'wait' };
 }
 
-/**
- * 투약/채혈/수혈 통합 업무 (2026-11-27 요청: MY환자 업무 선택 시트에서 한 줄로 보임)의 합산 상태.
- * 셋 중 하나라도 할 수 있으면 `대기 N건`, 전부 끝났거나(완료) 전부 오더가 없으면 그 상태를 보여준다.
- */
-export function careStatus(id = state.pid) {
-  const list = ['med', 'bld', 'trf'].map((k) => taskStatus(k, id));
-  const pending = list.filter((s) => s.ok).length;
-  if (pending) return { ok: true, label: `대기 ${pending}건`, tone: 'wait' };
-  return list.every((s) => s.tone === 'none') ? { ok: false, label: '오더 없음', tone: 'none' } : { ok: false, label: '완료', tone: 'done' };
-}
-
 /* ---------------- 수혈: 혈액백 (혈액번호 + 혈액제제) ---------------- */
 const GIVEN = ['start', 'stop'];
 /** Every blood bag of the patient's 수혈 오더: { unit (혈액번호), o (the order, whose code = 혈액제제 barcode) }. */
@@ -315,31 +278,6 @@ export const urgentItems = () =>
   URGENT.filter((u) => state.settings.alarms[u.menu]?.on && !state.pt[u.pid].done[u.menu]).sort(
     (a, b) => b.elapsed - a.elapsed || (a.dueIn ?? Infinity) - (b.dueIn ?? Infinity),
   );
-
-/**
- * 투약/채혈/수혈 메뉴 통합 (2026-11-27 요청): 환자허브 긴급 처리 업무도 같은 환자의 투약·채혈·수혈 카드를
- * 한 장으로 합쳐서 보여준다 (활력징후는 그대로 따로). `urgentItems()`가 이미 경과순으로 정렬해 뒀으므로,
- * 같은 pid를 처음 만난 자리(= 그 환자의 가장 급한 건)에 카드가 생기고 나머지는 그 카드에 합쳐진다.
- * 반환: `{ vital: item }`(활력징후, 기존과 동일) 또는 `{ care: [item, ...] }`(투약/채혈/수혈, 1건 이상).
- */
-export function urgentGroups() {
-  const byPid = new Map();
-  const groups = [];
-  for (const u of urgentItems()) {
-    if (u.menu === 'vital') {
-      groups.push({ vital: u });
-      continue;
-    }
-    let g = byPid.get(u.pid);
-    if (!g) {
-      g = { care: [] };
-      byPid.set(u.pid, g);
-      groups.push(g);
-    }
-    g.care.push(u);
-  }
-  return groups;
-}
 
 /** Restores the demo to its initial data (called on every login). */
 export function resetDemo() {

@@ -5,7 +5,7 @@ import { header, asset3d, esc, toast, openSheet, closeSheet, openDialog } from '
 import { icon } from '../icons.js';
 import { NURSE, MENU_GROUPS, MENU_ITEM, ROOMS } from '../data.js';
 import { PATIENTS } from '../patients.js';
-import { state, resetUser, urgentGroups } from '../state.js';
+import { state, resetUser, urgentItems } from '../state.js';
 import { startMenu } from '../aibar.js';
 import { installed } from '../versions.js';
 import { appInfoSection, APP_INFO_ACTIONS } from './update.js';
@@ -26,11 +26,7 @@ function nightSection() {
       <div class="set-card set-row solo night-row"><span class="night-now-l">${icon.moon}<span>야간모드</span></span>${toggle(on, 'night-toggle', '')}</div>
       <p class="set-note">켜면 화면이 어두워지고, 알림·조작음 대신 진동으로 알립니다.</p>`;
 }
-// 투약/채혈/수혈 통합 (2026-11-27 요청): 전체 메뉴 목록 · 퀵메뉴 슬롯 선택에서만 보이는 교체 — MENU_GROUPS 자체
-// (메뉴별 알림 설정에 쓰임)는 그대로 둔다. 2026-11-30 요청: 퀵메뉴 슬롯 선택(openSlotSheet)도 같이 교체한다.
-const navItems = (g) => (g.key === 'perform' ? [MENU_ITEM.care3, ...g.items.filter((m) => !['med', 'bld', 'trf'].includes(m.key))] : g.items);
-
-const urgentCount = () => urgentGroups().length; // 투약/채혈/수혈 통합 카드는 한 건으로 셈
+const urgentCount = () => urgentItems().length;
 const memoPending = () => Object.values(state.pt).reduce((n, s) => n + s.memos.filter((m) => !m.reviewed).length, 0);
 
 const toggle = (on, act, data) =>
@@ -44,27 +40,19 @@ const stepper = (value, act, data) => `
 const stepIn = (list, cur, d) => list[Math.min(list.length - 1, Math.max(0, list.indexOf(cur) + d))];
 
 /* ---------------- 사용자설정 ---------------- */
-// 투약/채혈/수혈 통합 (2026-11-27 요청): 메뉴별 알림 설정의 켜기/끄기는 셋을 하나의 버튼으로 묶는다(항상 같이 움직임).
-// 2026-12-07 요청(neo-nav-setting-02): 경과 시간 설정은 더 이상 목록 줄에 바로 펼치지 않고, 모든 줄의 '>' 를 눌러
-// 전용 '상세 알림 설정' 화면으로 들어가 거기서 조정한다(2026-12-07 재요청 — 처음엔 경과 설정이 있는 항목만 '>' 를
-// 붙였으나, 시안 이미지대로 모든 항목에 '>' 를 붙임). 경과 시간 설정이 없는 항목은 상세 화면에 토글만 보인다.
-const CARE_ALARM_KEYS = ['med', 'bld', 'trf'];
-const ALARM_DETAIL_CARE = {
-  label: '간호수행',
-  onKey: 'med', // med/bld/trf 토글은 항상 같은 값
-  rows: [
-    { k: 'med', label: '투약 오더 경과' },
-    { k: 'bld', label: '채혈 오더 경과' },
-    { k: 'trf', label: '수혈 경과' },
-  ],
-};
-/** k='care'(투약/채혈/수혈 묶음) 또는 MENU_ITEM의 키 — i.alarm이 있는 항목만 '상세 설정' 스테퍼를 가진다. */
+// 메뉴별 알림 설정 (2026-12-07 neo-nav-setting-02): 모든 줄의 '>' 를 눌러 '상세 알림 설정' 화면에서 경과 시간을
+// 조정한다(경과 설정이 없는 항목은 토글만). v2.6: 투약·채혈·수혈은 다시 각자 켜기/끄기와 경과 시간을 가진다.
+/** MENU_ITEM의 키 — i.alarm이 있는 항목만 '상세 설정' 스테퍼를 가진다. */
 function detailOf(k) {
-  if (k === 'care') return ALARM_DETAIL_CARE;
   const item = MENU_ITEM[k];
-  return { label: item.label, onKey: k, rows: item.alarm ? [{ k, label: item.alarm }] : [] };
+  return { label: item.label, rows: item.alarm ? [{ k, label: item.alarm }] : [] };
 }
 const minListOf = (k) => (k === 'trf' ? TRF_MIN : ALARM_MIN);
+function toggleAlarm(t) {
+  const a = state.settings.alarms[t.dataset.k];
+  a.on = !a.on;
+  rerender();
+}
 
 function alarmGroup(g) {
   const open = !!state.settings.open[g.key];
@@ -74,18 +62,14 @@ function alarmGroup(g) {
       <span class="chev${open ? ' open' : ''}">${icon.arrowDown}</span>
     </button>`;
   if (!open) return `<div class="set-card">${head}</div>`;
-  const detailRow = (k, label) => {
-    const onKey = k === 'care' ? 'med' : k;
-    const a = state.settings.alarms[onKey];
-    return `
-      <div class="set-row">
-        <button class="set-row-lbl" data-act="alarm-detail" data-k="${k}"><span>${esc(label)}</span>${icon.chevronRight}</button>
-        ${toggle(a.on, 'alarm', `data-k="${k}"`)}
-      </div>`;
-  };
   const rows = g.items
-    .filter((i) => g.key !== 'perform' || !CARE_ALARM_KEYS.includes(i.key) || i.key === CARE_ALARM_KEYS[0])
-    .map((i) => (g.key === 'perform' && i.key === CARE_ALARM_KEYS[0] ? detailRow('care', ALARM_DETAIL_CARE.label) : detailRow(i.key, i.label)))
+    .map(
+      (i) => `
+      <div class="set-row">
+        <button class="set-row-lbl" data-act="alarm-detail" data-k="${i.key}"><span>${esc(i.label)}</span>${icon.chevronRight}</button>
+        ${toggle(state.settings.alarms[i.key].on, 'alarm', `data-k="${i.key}"`)}
+      </div>`,
+    )
     .join('');
   return `<div class="set-card open" style="border-color:${g.color}">${head}<div class="set-gbody" style="background:${g.color}14">${rows}</div></div>`;
 }
@@ -95,7 +79,7 @@ register('alarm-detail', {
   bg: 'gray',
   render: ({ k }) => {
     const d = detailOf(k);
-    const on = state.settings.alarms[d.onKey].on;
+    const on = state.settings.alarms[k].on;
     return `
     ${header({ title: '상세 알림 설정', left: 'back', right: 'close' })}
     <div class="screen-body scroll setting">
@@ -113,17 +97,7 @@ register('alarm-detail', {
   actions: {
     'hdr-back': () => pop(),
     'hdr-close': () => pop(),
-    alarm: (t) => {
-      const k = t.dataset.k;
-      if (k === 'care') {
-        const on = !state.settings.alarms.med.on;
-        CARE_ALARM_KEYS.forEach((key) => (state.settings.alarms[key].on = on));
-      } else {
-        const a = state.settings.alarms[k];
-        a.on = !a.on;
-      }
-      rerender();
-    },
+    alarm: toggleAlarm,
     'alarm-min': (t) => {
       const k = t.dataset.k;
       const a = state.settings.alarms[k];
@@ -184,17 +158,7 @@ register('setting', {
       state.settings.open[g] = !state.settings.open[g];
       rerender();
     },
-    alarm: (t) => {
-      const k = t.dataset.k;
-      if (k === 'care') {
-        const on = !state.settings.alarms.med.on;
-        CARE_ALARM_KEYS.forEach((key) => (state.settings.alarms[key].on = on));
-      } else {
-        const a = state.settings.alarms[k];
-        a.on = !a.on;
-      }
-      rerender();
-    },
+    alarm: toggleAlarm,
     'alarm-detail': (t) => go('alarm-detail', { k: t.dataset.k }),
     'auto-min': (t) => {
       state.settings.autoLogout = stepIn(LOGOUT_MIN, state.settings.autoLogout, Number(t.dataset.d));
@@ -235,7 +199,7 @@ function openSlotSheet(i, group = null) {
     );
   }
   const g = MENU_GROUPS.find((x) => x.key === group);
-  openSheet(`${head}<div class="sheet-list slot-list">${navItems(g).map((m) => opt(cur?.key === m.key, 'pick', m.key, m.label)).join('')}</div>`, {
+  openSheet(`${head}<div class="sheet-list slot-list">${g.items.map((m) => opt(cur?.key === m.key, 'pick', m.key, m.label)).join('')}</div>`, {
     pick: (t) => {
       const q = state.settings.quick;
       const k = t.dataset.v;
@@ -289,7 +253,7 @@ register('navmenu', {
       <div class="nav-list">${MENU_GROUPS.map(
         (g) => `
         <p class="nav-g">${g.label}</p>
-        ${navItems(g)
+        ${g.items
           .map((m) => `<button class="nav-item" data-act="menu" data-k="${m.key}"><i class="gdot" style="background:${g.color}"></i>${esc(m.label)}</button>`)
           .join('')}`,
       ).join('')}</div>

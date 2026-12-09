@@ -7,7 +7,7 @@ import { header, asset3d, esc, toast, openSheet, closeSheet } from '../ui.js';
 import { icon, sparkles } from '../icons.js';
 import { NURSE, MENU, MENU_ITEM } from '../data.js';
 import { PATIENTS, patientById, fullName } from '../patients.js';
-import { state, urgentGroups, taskStatus, careStatus, selectPatient, TASK_LABEL, trfDue } from '../state.js';
+import { state, urgentItems, taskStatus, selectPatient, TASK_LABEL, trfDue } from '../state.js';
 import { aiBar, mountAiBar, AI_ACTIONS, aiBack, startMenu, onHubTab, TODO } from '../aibar.js';
 import { openCheck } from './transfuse.js';
 
@@ -19,11 +19,10 @@ const meta = (m) => `<span class="meta">${esc(m[0])}<i class="sep">|</i>${esc(m[
 const chip = (text, tone) => `<span class="gchip ${tone}"><span>${esc(text)}</span></span>`;
 
 /* ---------------- 환자허브: 긴급처리업무 + 퀵메뉴 ---------------- */
-const UC_TASK = { vital: 'V/S' }; // 업무명 under the card icon (투약/채혈/수혈은 통합 라벨 CARE_LABEL)
-const CARE_LABEL = '투/채/수'; // 투약/채혈/수혈 통합 (2026-11-27 요청): 긴급 카드도 하나로
+const UC_TASK = { med: '투약', bld: '채혈', trf: '수혈', vital: 'V/S' }; // 업무명 under the card icon
 
-/** 활력징후 긴급 카드 (투약/채혈/수혈과 달리 통합하지 않음). */
-function vitalCard(u) {
+/** 긴급 처리 업무 카드: 업무마다 한 장 (v2.6, 통합 전처럼) → 그 환자의 그 업무 화면. */
+function urgentCard(u) {
   const p = patientById(u.pid);
   return `
         <button class="ucard" data-act="urgent" data-go="${u.menu}" data-pid="${p.id}">
@@ -38,30 +37,6 @@ function vitalCard(u) {
 }
 
 const CARE_KINDS = ['med', 'bld', 'trf'];
-
-/**
- * 투약/채혈/수혈 긴급 카드: 같은 환자의 여러 건도 한 장으로 합쳐 보여준다. 담당환자(MY환자) · 업무메뉴 진입과
- * 똑같이 항상 care3(통합 화면)로 들어간다(2026-12-02 요청: 세 진입점의 프로세스를 통일) — 준비된 업무가
- * 1개뿐이어도 care3 화면이 알아서 그 업무 하나만 보여준다. 칩의 '외N건'은 알림이 울린 건수가 아니라 실제
- * 오더 상태(`taskStatus`)로 센다 — 투약만 경과 알림이 울렸어도 채혈이 따로 대기 중이면 '외1건'으로 보여준다.
- * 칩 글자는 카드 폭에 맞춰 최소화(2026-12-02 요청): '오더' 생략, '분 경과'→'분경과', '외 N건'→'외N건'.
- */
-function careCard(care) {
-  const [lead] = care;
-  const p = patientById(lead.pid);
-  const text = lead.chip(state.settings.alarms[lead.menu].min);
-  const workable = CARE_KINDS.filter((k) => taskStatus(k, p.id).ok).length;
-  return `
-        <button class="ucard" data-act="urgent" data-go="care3" data-pid="${p.id}">
-          <span class="ucard-task"><img class="ucard-ico" src="${asset3d(lead.icon)}" alt=""><span class="ucard-tname">${CARE_LABEL}</span></span>
-          <span class="ucard-body">
-            <span class="ucard-name">${esc(fullName(p))}</span>
-            ${meta([p.bed, p.detail])}
-            <span class="ucard-dx">${esc(p.dx)}</span>
-          </span>
-          ${chip(workable > 1 ? `${text} 외${workable - 1}건` : text, lead.tone)}
-        </button>`;
-}
 
 /** 수혈 15분 체크 to do: first in 긴급 처리 업무 (the alarm's '나중에' leaves it here). */
 function checkCard({ pid, unit, run }) {
@@ -79,18 +54,18 @@ function checkCard({ pid, unit, run }) {
 }
 
 function urgentTab() {
-  const groups = urgentGroups();
+  const items = urgentItems();
   const checks = trfDue();
   const quick = state.settings.quick.map((k) => MENU_ITEM[k]).filter(Boolean);
   return `
     <div class="hub-hello">
       <span class="hub-spark">${sparkles('hub-spark-u')}</span><span class="night-badge">${icon.moon}야간모드</span>
-      <p class="hub-headline"><span class="gtext">긴급 처리 업무</span>가<br><span class="gtext">${groups.length + checks.length}건</span> 기다리고 있습니다.</p>
+      <p class="hub-headline"><span class="gtext">긴급 처리 업무</span>가<br><span class="gtext">${items.length + checks.length}건</span> 기다리고 있습니다.</p>
     </div>
     <div class="ucards-scroll scroll">
       <div class="ucards">
         ${checks.map(checkCard).join('')}
-        ${groups.map((g) => (g.vital ? vitalCard(g.vital) : careCard(g.care))).join('')}
+        ${items.map(urgentCard).join('')}
       </div>
     </div>
     <div class="shortcuts">
@@ -182,20 +157,18 @@ function applySort(id) {
 }
 
 /* ---------------- MY환자 → 업무 선택 시트 ---------------- */
-// 투약/채혈/수혈 통합 (2026-11-27 요청): 한 줄 'care3'로 합치고 나면 활력징후만 남는다.
-const TASKS = ['care3', 'vital'];
-const CARE3_ROW = { label: '투약/채혈/수혈', icon: 'sc-pill' };
+const TASKS = ['med', 'bld', 'trf', 'vital'];
 
 /**
- * The patient's 투약·채혈·수혈(통합) · 활력징후 with what is left today, plus 환자상세 보기.
+ * The patient's 투약 · 채혈 · 수혈 · 활력징후 with what is left today, plus 환자상세 보기.
  * `onTask(kind)`: what a picked task does (default: that task's 바코드 스캔; 스캔 passes the already-read wristband on).
  */
 export function openTaskSheet(pid, { onTask = (k) => startMenu(k, pid) } = {}) {
   const p = patientById(pid);
   const last = state.pt[pid].last;
   const row = (k) => {
-    const m = k === 'care3' ? CARE3_ROW : MENU_ITEM[k];
-    const st = k === 'care3' ? careStatus(pid) : taskStatus(k, pid);
+    const m = MENU_ITEM[k];
+    const st = taskStatus(k, pid);
     return `
       <button class="opt task-opt${st.ok ? '' : ' off'}" data-sheet-act="${st.ok ? 'task' : 'none'}" data-k="${k}"${st.ok ? '' : ' aria-disabled="true"'}>
         <img class="ico3d${m.icon.startsWith('sc-') ? '' : ' tile'}" src="${asset3d(m.icon)}" alt="">
@@ -216,9 +189,8 @@ export function openTaskSheet(pid, { onTask = (k) => startMenu(k, pid) } = {}) {
       },
       none: (t) => {
         const k = t.dataset.k;
-        const label = k === 'care3' ? '투약·채혈·수혈' : TASK_LABEL[k];
-        const st = k === 'care3' ? careStatus(pid) : taskStatus(k, pid);
-        toast(st.tone === 'done' ? `금일 ${label}을 모두 완료했습니다.` : `${p.name} 환자의 ${label} 오더가 없습니다.`);
+        const st = taskStatus(k, pid);
+        toast(st.tone === 'done' ? `금일 ${TASK_LABEL[k]}을 모두 완료했습니다.` : `${p.name} 환자의 ${TASK_LABEL[k]} 오더가 없습니다.`);
       },
       detail: () => {
         closeSheet();

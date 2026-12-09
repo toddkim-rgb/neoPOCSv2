@@ -14,12 +14,11 @@ import { patientTitle, PATIENT, NURSE, NURSE2, TIME_SLOTS, STATUS_OPTIONS, HAM_C
 import { PATIENTS, patientByCode, fullName } from '../patients.js';
 import {
   state, resetPatient, resetWork, resetMedScan, newHamCheck, commitAdministration, highAlertOrders, pendingOrders, excludedOrders, selectPatient, TASK_LABEL,
-  trfUnits, trfNext, careChainSettle,
+  trfUnits, trfNext,
 } from '../state.js';
 import { closeSwipes } from '../swipe.js';
 import { feedback } from '../feedback.js';
-import { startBag, careForceFinishTrf } from './transfuse.js';
-import { careRestart } from './work.js';
+import { startBag } from './transfuse.js';
 import { openPhotoSheet } from './vitals.js';
 
 /* ---------------- scan simulation ---------------- */
@@ -99,14 +98,12 @@ function scanDrug(owner) {
 // (고위험약물이 있으면) 투약수행을 누를 때 2차 인증 → 확인 → 수행. 바코드 스캔 직후 자동으로 인증 화면을 띄우지 않는다
 // (예전엔 여기서 바로 startCheck('med')를 불렀음 — administer 액션의 hamPending() 분기가 그 역할을 대신한다).
 function showMedTask() {
-  // care3(투약/채혈/수혈 통합)에 투약 목록이 끼워져 있을 때는 그 화면을 다시 그린다(별도 'task' 화면으로 가지 않음).
-  if (document.querySelector('.scr-task') || document.querySelector('.scr-care3')) return rerender();
+  if (document.querySelector('.scr-task')) return rerender();
   replace('task', {}, 'fade');
 }
 
 export const hamPending = () => highAlertOrders().length > 0 && !state.ham?.done;
 
-/** 투약수행 버튼 — 'task' 화면과 care3(투약/채혈/수혈 통합)가 함께 쓴다. */
 export function administerMed() {
   const excl = excludedOrders().length;
   if (!pendingOrders().length) {
@@ -118,54 +115,25 @@ export function administerMed() {
   // 수행 완료 화면의 '수행 요약' 카드 (2026-12-01 Figma 반영): commitAdministration()이 o.now를 비우기 전에 기록해 둔다.
   const given = pendingOrders();
   state.doneInfo = { input: given.map((o) => o.name).join(', '), time: given[0].now.time, who: given[0].now.who };
-  const rows = [['입력값', state.doneInfo.input], ['수행일시', doneAt(state.doneInfo.time)], ['담당자', doneWho(state.doneInfo.who)]];
   commitAdministration();
-  // 공용 수행 버튼으로 이어 처리하는 중이면(2026-12-02 요청, 2차 인증은 한 번만): 바로 완료 화면으로 가지
-  // 않고, 이 인증으로 같이 확인된 것으로 보는 나머지 업무(수혈)를 화면 없이 마저 끝낸 뒤 한 완료 화면에 모은다.
-  const chain = careChainSettle({ label: '투약', rows });
-  if (chain) {
-    const rest = chain.rest.map((k) => (k === 'trf' ? careForceFinishTrf() : null)).filter(Boolean);
-    return go('caredone', { tasks: [...chain.tasks, ...rest] });
-  }
   go('done');
   if (excl) toast(`제외한 ${excl}건은 미투약 사유로 기록되었습니다.`);
 }
-/** 공용 수행 버튼: 수혈의 2차 인증으로 같이 확인된 것으로 보고, 투약 쪽은 화면 없이 바로 끝낸다(2026-12-02 요청). */
-export function careForceFinishMed() {
-  if (!pendingOrders().length) return null;
-  const given = pendingOrders();
-  const rows = [
-    ['입력값', given.map((o) => o.name).join(', ')],
-    ['수행일시', doneAt(given[0]?.now?.time)],
-    ['담당자', doneWho(given[0]?.now?.who)],
-  ];
-  commitAdministration();
-  return { label: '투약', rows };
-}
 
 /**
- * 투약 목록의 '약정보 활성화' 이후 몸통 (안내 카드 또는 목록 + 하단 버튼) — 'task' 화면과 care3(투약/채혈/수혈
- * 통합, 2026-11-27 요청)가 함께 쓴다. care3는 환자 팔찌만 확인되면(`state.scan.patient`) 이 함수를 그대로 끼워 넣고,
- * 약봉투 스캔 여부(`state.scan.drug`)에 따라 안내 카드 또는 활성 목록이 나온다 — 투약만 아직 한 단계(약봉투 스캔)가
- * 남아 있어, care3에서도 다른 업무(채혈·수혈)처럼 바로 활성화되지 않는다.
- * `hideScan`(care3에 투약/채혈/수혈이 2개 이상 함께 열렸을 때, 2026-11-30 요청): 업무마다 스캔 버튼을 두지 않고
- * 공용 스캔 버튼 하나만 쓰므로, 이 스캔 버튼은 빼고 수행 가능한 액션 버튼만 남긴다.
- * `hidePerform`(2026-12-01 요청): 채혈·수혈도 함께 준비돼 하나의 '일괄 수행' 버튼으로 합쳐질 때, 이 버튼도 뺀다.
- * 약봉투 스캔 안내는 채혈·수혈과 같은 모양으로 '약물 투약하기' 카드 안에 한 줄짜리 'tube-hint'로 넣는다
- * (2026-11-30 요청: 전엔 카드 밖에 아이콘이 있는 큰 안내 카드를 따로 뒀음).
+ * 투약 목록의 '약정보 활성화' 이후 몸통 (안내 카드 또는 목록 + 하단 버튼). 약봉투 스캔 안내는 채혈·수혈과 같은
+ * 모양으로 '약물 투약하기' 카드 안에 한 줄짜리 'tube-hint'로 넣는다(2026-11-30 요청).
  */
-export function medBody({ hideScan = false, hidePerform = false } = {}) {
+export function medBody() {
+  const scanBtn = button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' });
   if (!state.scan.drug) {
     return `
       ${medList({ hint: `<p class="tube-hint">${icon.error}<span>투약 바코드를 스캔해 주세요.</span></p>` })}
-      ${hideScan ? '' : `<div class="sticky-foot">${button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' })}</div>`}`;
+      <div class="sticky-foot">${scanBtn}</div>`;
   }
-  const scanBtn = hideScan ? '' : button('투약 바코드 스캔', 'scan-drug', { long: 'scan-sim-drug' });
-  const administerBtn = hidePerform ? '' : button(hamPending() ? '2차 인증' : '투약수행', 'administer', { cta: true });
-  const foot = scanBtn + administerBtn;
   return `
     ${medList({ interactive: true, showReset: true })}
-    ${foot ? `<div class="sticky-foot${scanBtn && administerBtn ? ' two-btns' : ''}">${foot}</div>` : ''}`;
+    <div class="sticky-foot two-btns">${scanBtn}${button(hamPending() ? '2차 인증' : '투약수행', 'administer', { cta: true })}</div>`;
 }
 
 /* ---------------- popups ---------------- */
@@ -551,8 +519,7 @@ const CHECK = {
     bothOnSecond: false,
     pop: { title: '고위험약물 2차 인증', desc: '고위험약물 2차 담당자 확인을 시작합니다.\n사용자의 RFID 바코드를 스캔하세요.' },
     done: { title: '고위험약물 이중점검 완료', desc: '고위험약물 이중 인증이 완료되었습니다.\nEMR 정보에 투약 로그가 기록되었습니다.' },
-    // care3(투약/채혈/수혈 통합)에 끼워진 투약 목록에서 시작했으면 거기로, 'task' 화면에서 시작했으면 그대로.
-    back: () => (state.origin === 'care3' ? 'care3' : 'task'),
+    back: () => 'task',
   },
   trf: {
     // one double check per 항목 (수혈 오더): a check made for another 항목 does not count
@@ -579,7 +546,7 @@ const CHECK = {
     bothOnSecond: true, // neo-trf-check 2차 shows the confirmed 1차 담당자 above the 2차
     pop: { title: '고위험수행 이중 확인', desc: '고위험수행 2차 담당자 확인을 시작합니다.\n사용자의 RFID 바코드를 스캔하세요.' },
     done: { title: '고위험수행 이중 확인', desc: '고위험수행 이중 인증이 완료되었습니다.\nEMR 정보에 로그가 기록되었습니다.' },
-    back: () => (state.origin === 'care3' ? 'care3' : 'wtask'),
+    back: () => 'wtask',
   },
 };
 
@@ -657,11 +624,7 @@ register('ham', {
       <div class="screen-foot">${button('확인', 'next')}</div>`;
   },
   actions: {
-    // 공용 수행 버튼의 이어 처리 중간에 나가면(2026-12-02 요청) 대기열을 비운다 — 남은 업무는 다시 눌러 처리.
-    'hdr-close': (t, { kind = 'med' }) => {
-      state.careChain = null;
-      backTo(CHECK[kind].back());
-    },
+    'hdr-close': (t, { kind = 'med' }) => backTo(CHECK[kind].back()),
     next: (t, { step, kind = 'med' }) => {
       const c = CHECK[kind];
       const ham = c.get();
@@ -754,9 +717,6 @@ register('done', {
 function toScan() {
   resetPatient();
   if (state.origin === 'hub') return backTo('hub');
-  // 투약/채혈/수혈 통합 업무: 한 건을 마치면(남은 업무가 있어도) 환자허브·MY환자는 그 탭으로, 업무메뉴 등은
-  // 팔찌 스캔 화면으로 바로 나간다 — careRestart()와 같은 정책 (2026-12-02 요청, 재요청으로 수정).
-  if (state.origin === 'care3') return state.careEntry === 'hub' ? backTo('hub') : careRestart();
   backTo('task');
   replace('scan', {}, 'fade');
 }

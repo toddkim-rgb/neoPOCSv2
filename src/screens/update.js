@@ -146,7 +146,7 @@ function versionCard(x, cur) {
   const act = isCur
     ? '<p class="ver-using">사용 중인 버전</p>'
     : `<button class="ver-btn${cmpVer(x.v, cur) < 0 ? ' back' : ''}" data-act="pick-version" data-v="${x.v}">${
-        cmpVer(x.v, cur) > 0 ? '이 버전으로 업데이트' : '이 버전으로 변경'
+        x.archive ? '보관본 열기' : cmpVer(x.v, cur) > 0 ? '이 버전으로 업데이트' : '이 버전으로 변경'
       }</button>`;
   const open = openVers.has(x.v);
   return `
@@ -184,6 +184,21 @@ register('versions', {
 });
 
 function pickVersion(to) {
+  const { archive } = versionOf(to);
+  if (archive) {
+    return openDialog(
+      {
+        title: '보관된 버전 열기',
+        tone: 'info',
+        desc: `v${to} 보관본을 그대로 엽니다.\n브라우저 뒤로가기(앱은 다시 시작)로\nv${LATEST}에 돌아옵니다.`,
+        buttons: [{ label: '취소', act: 'cancel', line: true }, { label: '열기', act: 'ok' }],
+      },
+      {
+        cancel: () => closeSheet(),
+        ok: () => location.assign(archive),
+      },
+    );
+  }
   const cur = installed();
   const up = cmpVer(to, cur) > 0;
   const below = cmpVer(to, MIN_SUPPORTED) < 0;

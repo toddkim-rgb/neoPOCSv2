@@ -155,9 +155,9 @@ export const MENU_GROUPS = [
   {
     key: 'perform', label: '수행관리', color: '#44a0d6',
     items: [
-      { key: 'med', label: '투약하기', go: 'med', icon: 'sc-pill', alarm: '오더 경과 알림' },
-      { key: 'bld', label: '채혈하기', go: 'bld', icon: 'sc-syringe', alarm: '오더 경과 알림' },
-      { key: 'trf', label: '수혈하기', go: 'trf', icon: 'blood', alarm: '오더 경과 알림' },
+      { key: 'med', label: '투약하기', go: 'med', icon: 'sc-pill', alarm: '투약 오더 경과' },
+      { key: 'bld', label: '채혈하기', go: 'bld', icon: 'sc-syringe', alarm: '채혈 오더 경과' },
+      { key: 'trf', label: '수혈하기', go: 'trf', icon: 'blood', alarm: '수혈 경과' },
       { key: 'nar', label: '마약/항정 인수인계', icon: 'narcotic' },
       { key: 'chemo', label: '주사항암재확인', icon: 'chemo' },
     ],
@@ -210,11 +210,8 @@ export const MENU_GROUPS = [
 export const MENU_ITEM = Object.fromEntries(
   MENU_GROUPS.flatMap((g) => g.items.map((i) => [i.key, { ...i, group: g.key, groupLabel: g.label, color: g.color }])),
 );
-// 투약/채혈/수혈 통합 (2026-11-27 요청): MENU_GROUPS.perform.items 자체엔 넣지 않는다 — 그 배열은 메뉴별 알림 설정에서
-// 그대로 셋을 쓰고 있어서(투약/채혈/수혈 오더 경과 알림이 하나로 묶인 행), 여기 넣으면 중복 행이 생긴다. 퀵메뉴·
-// 전체 메뉴 목록처럼 '하나로 보여줄 곳'에서만 이 항목으로 med/bld/trf를 대신 쓴다(nav.js의 navItems() 참고).
-MENU_ITEM.care3 = { key: 'care3', label: '투약/채혈/수혈', short: '투/채/수', icon: 'sc-pill', go: 'care3', group: 'perform', groupLabel: '수행관리', color: MENU_GROUPS[0].color };
-export const DEFAULT_QUICK = ['care3', 'vital', 'care', 'mother']; // 퀵메뉴 기본값 (최대 4건, 2026-11-30 요청: 투약·채혈·수혈 통합 + 활력징후·간호처치·산모아기확인 순)
+// v2.6 (2026-12-09 요청): 투약/채혈/수혈 통합(v2.5)을 다시 업무별 메뉴로 나눔 — 퀵메뉴 기본값도 통합 전으로.
+export const DEFAULT_QUICK = ['med', 'bld', 'vital', 'mother']; // 퀵메뉴 기본값 (최대 4건)
 
 export const ROOMS = ['항암주사실', '일반주사실', '일반주사실2', '소아주사실', '임상1주사실', '임상2주사실', '면역(성인)', '면역(소아)'];
 export const DEPT = '내분비내과';
@@ -253,9 +250,8 @@ export function createMemos() {
   ];
 }
 
-// 투약/채혈/수혈 통합 (2026-11-27 요청): 업무 플로우가 같아 메뉴 하나로 묶고, 환자의 남은 업무를 카드별로 수행한다 (work.js care3).
 export const MENU = [
-  ['pill-45', '투약/채혈/수혈', 'care3'], ['hourglass', '약품유효기간'],
+  ['pill-45', '투약하기', 'med'], ['syringe-45', '채혈하기', 'bld'], ['blood', '수혈하기', 'trf'], ['hourglass', '약품유효기간'],
   ['blood-arrival', '혈액 도착 확인'], ['own-meds', '지참약 확인'], ['vital-45', '활력 징후', 'vital'], ['narcotic', '마약/항정'],
   ['pre-op', '수술 전 확인'], ['body-measure', '신체 계측'], ['photo', '사진 전송'], ['nursing-care', '간호 처치 시행'],
   ['messenger', '메신저'], ['mother-baby', '산모 아기 확인'], ['transfer', '환자이송'], ['chemo', '주사항암제'],

@@ -364,44 +364,39 @@ try {
   await tap('.dlg [data-sheet-act="ok"]', 'navmenu');
   await expect('navmenu');
 
-  // ---------- 채혈하기 (햄버거메뉴 전체 메뉴 → 통합 '투약/채혈/수혈' → 팔찌 스캔 한 번으로 오더 전부 활성화, 2026-11-27 요청) ----------
-  await tap('.nav-item[data-k="care3"]', 'care3-open');
-  await expect('care3');
-  if (!(await page.$('.pcard.locked'))) throw new Error('care3(메뉴 시작): should open locked');
-  await tap('[data-act="scan-patient"]', 'care3-scan'); // 팔찌 스캔 (기본 김철수) → 업무선택 카드 없이 투약·채혈·수혈이 한 화면에
-  await expect('care3');
-  if (await page.$('.pcard.locked')) throw new Error('팔찌 스캔 후에도 care3이 잠겨 있음');
-  // 업무 3개(투약·채혈·수혈)가 함께 열려 있으면 업무마다 스캔 버튼을 두지 않고 공용 스캔 버튼 하나만 둔다(2026-11-30 요청)
-  if (await page.$('[data-care] [data-act="scan-tube"], [data-care] [data-act="scan-bag"], [data-care] [data-act="scan-drug"]')) {
-    throw new Error('복수 업무: 업무별 스캔 버튼이 없어야 함');
-  }
-  if ((await page.$$('[data-act="care-scan"]')).length !== 1) throw new Error('공용 스캔 버튼은 하나만 있어야 함');
+  // ---------- 채혈하기 (햄버거메뉴 → 채혈하기, v2.6: 투약/채혈/수혈 메뉴 다시 분리) ----------
+  if (await page.$('.nav-item[data-k="care3"]')) throw new Error('v2.6: 통합 메뉴(투약/채혈/수혈)가 남아 있음');
+  const navTasks = await page.$$eval('.nav-item[data-k="med"], .nav-item[data-k="bld"], .nav-item[data-k="trf"]', (els) => els.length);
+  if (navTasks < 3) throw new Error(`햄버거메뉴에 투약하기·채혈하기·수혈하기가 따로 있어야 함: ${navTasks}`);
+  await tap('.nav-item[data-k="bld"]', 'bld-scan');
+  await expect('wscan');
+  // 채혈관 before the patient → asks for the patient first
+  await scanWedge('B1001');
+  await expectDialog('환자 스캔 필요');
+  await tap('.dlg [data-sheet-act="ok"]', 'bld-patient-first');
+  await tap('[data-act="scan"]', 'bld-patient');
+  await expect('wtask');
+  if ((await footBtns()) !== '채혈관 바코드 스캔') throw new Error(`first tube button: ${await footBtns()}`);
   await scanWedge('B9999');
   await expectDialog('환자/채혈관 불일치');
   await tap('.dlg [data-sheet-act="ok"]', 'bld-mismatch-ok');
-  await scanWedge('B1001'); // 채혈관 바코드: 어느 업무인지(채혈) 스스로 알아보고 채혈 업무로 진행
-  const dup = await page.$eval('[data-care="bld"] .badge.count-grad', (e) => e.textContent);
+  await tap('[data-act="scan-tube"]', 'bld-tube-1');
+  if ((await footBtns()) !== '다른 채혈관 바코드 스캔') throw new Error(`2nd tube button: ${await footBtns()}`);
+  await scanWedge('B1001');
+  const dup = await page.$eval('.badge.count-grad', (e) => e.textContent);
   if (dup !== '채혈관 1/2') throw new Error(`a repeated tube must not count twice: ${dup}`);
-  await tap('[data-act="care-scan"]', 'care-scan-tube2'); // 공용 스캔 버튼: 아직 남은 채혈관을 기본으로 읽음
-  const okCards = await page.$$eval('[data-care="bld"] .wcard.tube.ok', (els) => els.length);
+  await tap('[data-act="scan-tube"]', 'bld-tube-2');
+  // 채혈 확인 옆에도 짧은 이름의 스캔 버튼이 항상 짝지어 있음 (2026-11-27 요청, v2.6에도 유지)
+  if ((await footBtns()) !== '채혈관 스캔|채혈 확인') throw new Error(`confirm buttons: ${await footBtns()}`);
+  const okCards = await page.$$eval('.wcard.tube.ok', (els) => els.length);
   if (okCards !== 2) throw new Error(`confirmed tubes: ${okCards}`);
-  // 채혈관 확인 완료: 채혈 섹션 안에는 더 이상 버튼이 없고(2026-12-02 요청), 하단 공용 영역에 스캔+수행 버튼이 나란히 있음
-  if (await page.$('[data-care="bld"] .sticky-foot')) throw new Error('채혈 섹션 안에 버튼이 남아있음');
-  const careFootBtns = await page.$$eval('.task-w > .sticky-foot .btn', (els) => els.map((e) => e.textContent).join('|'));
-  // 업무 구분 없이 라벨은 '수행하기'로 통일(2026-12-02 요청)
-  if (careFootBtns !== '바코드 스캔|수행하기') throw new Error(`공용 영역 버튼: ${careFootBtns}`);
-  // 채혈 하나만 준비돼도 하단 공용 수행 버튼(care-perform)으로 마치고, 완료 화면도 공용 화면(caredone)으로 통일된다
-  await tap('[data-act="care-perform"]', 'bld-done');
-  await expect('caredone');
+  await tap('[data-act="blood-confirm"]', 'bld-done');
+  await expect('wdone');
   const doneTitle = await page.$eval('.status-title', (e) => e.textContent);
-  if (doneTitle !== '수행 완료') throw new Error(`done title: ${doneTitle}`);
-  const doneLabel = await page.$eval('.done-task-label', (e) => e.textContent);
-  if (doneLabel !== '채혈') throw new Error(`done task label: ${doneLabel}`);
-  // 2026-12-02 요청(재요청): 일부(채혈)만 수행해도 남은 투약·수혈이 있든 없든 매번 나간다 — 업무메뉴로
-  // 시작했으므로 확인 → 환자허브가 아니라 다음 환자의 팔찌 스캔 화면(care3 잠금 상태)으로 돌아간다.
+  if (doneTitle !== '채혈 완료') throw new Error(`done title: ${doneTitle}`);
+  // started from the 햄버거메뉴 (업무 메뉴): 확인 → 채혈하기 바코드 스캔
   await tap('[data-act="ok"]', 'bld-scan-again');
-  await expect('care3');
-  if (!(await page.$('.pcard.locked'))) throw new Error('업무메뉴로 시작한 care3는 수행 완료 후 팔찌 스캔 화면으로 돌아가야 함');
+  await expect('wscan');
   await tap('[data-act="hdr-back"]', 'bld-leave');
   await tap('.dlg [data-sheet-act="ok"]', 'hub-from-bld');
   await expect('hub');
@@ -639,18 +634,24 @@ try {
   // 김철수's 투약 is done (above); the other 5 (강태우·문가은 투약, 서동건·안소율 V/S, 정민호 수혈) are still urgent
   const statOf = () => page.$eval('.set-stat b', (e) => e.textContent);
   if ((await statOf()) !== '5건') throw new Error(`긴급처리업무 after 김철수 투약: ${await statOf()}`);
-  // 2026-11-27: 투약/채혈/수혈 알림 버튼도 하나로 통합 — 끄면 강태우·문가은·정민호(수혈)가 한꺼번에 빠짐
-  await tap('.tgl[data-k="care"]', 'alarm-care-off');
-  if ((await statOf()) !== '2건') throw new Error(`긴급처리업무 count after turning 투약/채혈/수혈 off: ${await statOf()}`);
-  await tap('.tgl[data-k="care"]', 'alarm-care-on');
-  // 2026-12-07: 경과 시간 설정은 목록 줄의 '>' 를 눌러 상세 알림 설정 화면에서 조정 (투약·채혈·수혈 각각 분리)
-  await tap('.set-row-lbl[data-k="care"]', 'alarm-detail-open');
+  // v2.6: 투약·채혈·수혈 알림 버튼을 다시 업무마다 따로 — 수혈만 끄면 정민호만 빠짐
+  if (await page.$('.tgl[data-k="care"]')) throw new Error('v2.6: 통합 알림 토글(간호수행)이 남아 있음');
+  for (const k of ['med', 'bld', 'trf']) if (!(await page.$(`.tgl[data-k="${k}"]`))) throw new Error(`알림 토글 없음: ${k}`);
+  await tap('.tgl[data-k="trf"]', 'alarm-trf-off');
+  if ((await statOf()) !== '4건') throw new Error(`긴급처리업무 count after turning 수혈 off: ${await statOf()}`);
+  await tap('.tgl[data-k="med"]', 'alarm-med-off');
+  if ((await statOf()) !== '2건') throw new Error(`긴급처리업무 count after turning 투약 off: ${await statOf()}`);
+  await tap('.tgl[data-k="med"]', 'alarm-med-on');
+  await tap('.tgl[data-k="trf"]', 'alarm-trf-on');
+  if ((await statOf()) !== '5건') throw new Error(`긴급처리업무 count after turning back on: ${await statOf()}`);
+  // 경과 시간 설정은 목록 줄을 눌러 상세 알림 설정 화면에서 조정 (업무마다 각각)
+  await tap('.set-row-lbl[data-k="trf"]', 'alarm-detail-open');
   await expect('alarm-detail');
   const stepVOf = (k) => page.$eval(`.vstep[data-k="${k}"]`, (e) => e.closest('.stp').querySelector('.stp-v').textContent);
   if ((await stepVOf('trf')) !== '15분') throw new Error(`수혈 경과 기본값: ${await stepVOf('trf')}`);
   await tap('.vstep[data-act="alarm-min"][data-k="trf"][data-d="-1"]', 'alarm-trf-10');
   if ((await stepVOf('trf')) !== '10분') throw new Error(`수혈 경과 after -1: ${await stepVOf('trf')}`);
-  if ((await stepVOf('med')) !== '30분') throw new Error(`투약 오더 경과는 수혈과 따로 움직여야 함: ${await stepVOf('med')}`);
+  if (await page.$('.vstep[data-k="med"]')) throw new Error('수혈 상세 알림 설정에 투약 항목이 섞여 있음');
   await tap('[data-act="hdr-back"]', 'alarm-detail-back');
   await expect('setting');
   await tap('.set-slot[data-i="3"]', 'slot4-depth1');
@@ -669,8 +670,10 @@ try {
   console.log('hub after settings:', hub);
   if (!hub.head.includes('5건') || !hub.chips.includes('수혈 10분경과') || hub.pids.includes('21212457')) throw new Error('alarm settings not applied to 긴급 처리 업무');
   if (!hub.quick.endsWith('신체계측')) throw new Error('quick slot 4 not applied');
-  // 2026-11-27: 투약/채혈/수혈 긴급 카드도 통합 — 업무명은 전부 '투/채/수'로 보이고(V/S만 따로)
-  if (hub.tasks !== '투/채/수 / 투/채/수 / V/S / V/S / 투/채/수') throw new Error(`긴급 card 업무명: ${hub.tasks}`);
+  // v2.6 퀵메뉴 기본값: 투약하기 · 채혈하기 · 활력징후 (+ 4번째 슬롯은 방금 바꾼 신체계측)
+  if (!hub.quick.startsWith('투약하기 / 채혈하기 / 활력징후')) throw new Error(`v2.6 quick menu: ${hub.quick}`);
+  // v2.6: 긴급 카드는 업무마다 한 장 (투약 · 채혈 · 수혈 · V/S)
+  if (hub.tasks !== '투약 / 투약 / V/S / V/S / 수혈') throw new Error(`긴급 card 업무명: ${hub.tasks}`);
 
   // ---------- 햄버거메뉴 → 주사실 설정 ----------
   await tap('[data-act="hdr-menu"]', 'navmenu-2');
@@ -753,10 +756,9 @@ try {
     await tap('[data-act="next"]', `${label}-task`);
   };
 
-  // 정민호 수혈: AI 커맨드바 명령으로 바로 들어간다(단독 화면 전용 동작 검증 — 정민호는 투약·채혈도 같이 대기 중이라
-  // 2026-12-02 요청 이후 긴급 카드를 누르면 통합 화면(care3)으로 들어가므로, 긴급 카드 탭 대신 이 경로를 쓴다).
+  // 정민호 수혈: v2.6에서는 긴급 카드가 업무마다 한 장 — 수혈 카드를 누르면 수혈하기 단독 화면으로 바로 들어간다.
   // the scan button reads 정민호's wristband
-  await command('정민호 수혈');
+  await tap('.ucard[data-go="trf"][data-pid="20812233"]', 'urgent-trf-jmh');
   await expect('wtask');
   await expectTitle('정민호(20812233)');
   // 환자허브에서 고른 환자: 환자정보 비활성 + 수혈 오더 흐리게 → 환자 팔찌 스캔 → 활성
@@ -846,77 +848,77 @@ try {
   await tap('.myrow[data-pid="20733345"]', 'my-ktw');
   const ktwRows = await sheetRows();
   console.log('강태우 업무:', ktwRows);
-  // 투약/채혈/수혈 통합 (2026-11-27): med 대기3건 + bld 대기1관 → 'care3' 한 줄(2개 업무 남음), trf는 오더 없음이라 셈에서 빠짐
-  if (ktwRows !== 'care3:대기 2건 / vital:17:00 예정') throw new Error(`강태우 sheet: ${ktwRows}`);
-  await tap('.sheet .task-opt[data-k="care3"]', 'ktw-care3');
-  await expect('care3');
-  if (!(await page.$('.pcard.locked'))) throw new Error('강태우 care3: should open locked');
-  await tap('[data-act="scan-patient"]', 'ktw-care3-wristband');
-  // 2026-11-27: 팔찌 한 번으로 투약·채혈 오더가 카드 선택 없이 한 화면에 바로 열림(수혈은 오더가 없어 아예 안 보임)
-  await expect('care3');
+  // v2.6: 업무 선택 시트도 투약 · 채혈 · 수혈 · 활력징후 각각 (수혈은 오더가 없어 비활성)
+  if (ktwRows !== 'med:대기 3건 / bld:대기 1관 / trf:오더 없음(off) / vital:17:00 예정') throw new Error(`강태우 sheet: ${ktwRows}`);
+  await tap('.sheet .task-opt[data-k="med"]', 'ktw-med');
+  // a chosen patient: their 투약 list first, locked until the wristband is scanned
+  await expect('task');
   await expectTitle('강태우(20733345)');
-  if (await page.$('.pcard.locked')) throw new Error('강태우: patient box should be 활성 after the wristband');
-  if (await page.$('[data-care="trf"]')) throw new Error('강태우: 수혈 오더가 없으니 섹션 자체가 없어야 함');
+  if (!(await page.$('.task-lock .med-card'))) throw new Error('강태우: the 투약 list should open locked');
+  if (await page.$('.task-lock [data-act="status-sheet"], .task-lock [data-act="time-sheet"], .task-lock .mswipe')) throw new Error('a locked list must not be editable');
+  if ((await footBtns()) !== '환자 팔찌 스캔') throw new Error(`locked list button: ${await footBtns()}`);
+  if (!(await page.$('.pcard.locked'))) throw new Error('강태우: patient box should be 비활성 before the wristband');
   const ktwCard = await page.$eval('.pcard', (e) => e.textContent.replace(/\s+/g, ' '));
   if (!ktwCard.includes('케톤산증') || !ktwCard.includes('033-05-01')) throw new Error(`강태우 card: ${ktwCard}`);
   if (await page.$('.pcard .mini-badge.infection')) throw new Error('강태우 has no infection — no icon');
-  if (!(await page.$('[data-care="med"] .tube-hint'))) throw new Error('강태우: 투약 바코드 스캔 안내 expected');
+  await scanWedge('P21212457'); // another patient's wristband is asked about
+  await expectDialog('환자 불일치');
+  await tap('.dlg [data-sheet-act="cancel"]', 'ktw-other-cancel');
+  await expectTitle('강태우(20733345)');
+  await tap('[data-act="scan-patient"]', 'ktw-wristband'); // 강태우's wristband → 환자 확인, 투약 바코드를 기다림
+  await expect('task');
+  if (await page.$('.pcard.locked')) throw new Error('강태우: patient box should be 활성 after the wristband');
+  if (!(await page.$('.tube-hint'))) throw new Error('강태우: 투약 바코드 스캔 안내 expected');
+  if ((await footBtns()) !== '투약 바코드 스캔') throw new Error(`before the drug scan: ${await footBtns()}`);
   await scanWedge('D1001'); // 김철수's 처방: 불일치
   await expectDialog('환자/처방 불일치');
   await tap('.dlg [data-sheet-act="ok"]', 'ktw-mismatch-ok');
-  // 투약·채혈 2개 업무가 함께 열려 있어 업무별 스캔 버튼이 없음(2026-11-30 요청) — 처방 바코드를 직접 스캔
-  if (await page.$('[data-care="med"] [data-act="scan-drug"]')) throw new Error('복수 업무: 투약 섹션에 자체 스캔 버튼이 없어야 함');
   await scanWedge('D2001'); // 인슐린 처방 스캔 → 묶음처방이라 염화칼륨도 함께 목록이 활성화됨
-  await expect('care3'); // 2026-11-27: 바코드 스캔 직후 자동으로 인증을 띄우지 않고 약정보가 먼저 활성화됨
-  if (!(await page.$('[data-care="med"] .med-card.alert'))) throw new Error('강태우: 염화칼륨(고위험약물) should be flagged without an auto 인증');
-  // 2026-12-02 요청: 업무 리스트 안에는 버튼을 두지 않고 하단 공용 영역으로 옮겼다(라벨은 항상 '수행하기') —
-  // 고위험약물이 있으면 눌렀을 때 2차 인증 화면으로 이어진다.
-  if (await page.$('[data-care="med"] .sticky-foot')) throw new Error('투약 섹션 안에 버튼이 남아있음');
-  await tap('[data-act="care-perform"]', 'ktw-ham-first');
+  await expect('task'); // 바코드 스캔 직후 자동으로 인증을 띄우지 않고 약정보가 먼저 활성화됨
+  if (!(await page.$('.med-card.alert'))) throw new Error('강태우: 염화칼륨(고위험약물) should be flagged without an auto 인증');
+  // 고위험약물이 있으면 수행 버튼이 '2차 인증' (스캔 버튼과 짝지어짐)
+  if ((await footBtns()) !== '투약 바코드 스캔|2차 인증') throw new Error(`강태우 buttons: ${await footBtns()}`);
+  await tap('[data-act="administer"]', 'ktw-ham-first');
   await expect('ham');
   const ktwHam = await page.$eval('.ham-drug', (e) => e.textContent);
   if (!ktwHam.includes('염화칼륨')) throw new Error(`강태우 고위험약물: ${ktwHam}`);
-  // taking the 고위험약물 out of this round drops the 이중 인증; 되돌리기 needs it again — 버튼을 눌러보지 않고
-  // (누르면 바로 투약이 끝나버림) 제외·되돌리기 각각의 토스트 문구로 hamPending 상태 변화를 확인한다.
+  // taking the 고위험약물 out of this round drops the 이중 인증; 되돌리기 needs it again
   await tap('[data-act="hdr-close"]', 'ktw-ham-close');
-  await expect('care3'); // care3에 끼워진 투약 목록에서 시작했으므로 care3로 돌아옴
-  const kcl = await page.$$eval('[data-care="med"] .mswipe[data-id]', (els) => els.find((e) => e.textContent.includes('염화칼륨'))?.dataset.id);
+  await expect('task');
+  const kcl = await page.$$eval('.mswipe[data-id]', (els) => els.find((e) => e.textContent.includes('염화칼륨'))?.dataset.id);
   await swipeLeft(`.mswipe[data-id="${kcl}"] > .med-card`);
   await tap(`.mswipe[data-id="${kcl}"] [data-act="excl"]`, 'ktw-excl');
   await tap('.sheet .opt[data-i="3"]', 'ktw-excl-H');
   await sleep(400);
   const kt = await page.$eval('#toast', (e) => e.textContent);
   if (!kt.includes('이중 인증 없이')) throw new Error(`강태우 exclusion toast: ${kt}`);
+  if ((await footBtns()) !== '투약 바코드 스캔|투약수행') throw new Error(`excluding the 고위험약물 should drop the 2차 인증: ${await footBtns()}`);
   await tap('[data-act="excl-undo"]', 'ktw-undo');
   const undoToast = await page.$eval('#toast', (e) => e.textContent);
   if (!undoToast.includes('이중 인증이 다시 필요')) throw new Error(`강태우 undo toast: ${undoToast}`);
-  await tap('[data-act="care-perform"]', 'ktw-ham-again');
+  if ((await footBtns()) !== '투약 바코드 스캔|2차 인증') throw new Error(`되돌리기 should need the 2차 인증 again: ${await footBtns()}`);
+  await tap('[data-act="administer"]', 'ktw-ham-again');
   await expect('ham');
   await passChecks(5, 'ktw');
-  // 2026-12-02 요청(순서도 반영): 2차 인증 완료 → 공용 완료 화면(caredone)으로 한 번에 끝남(투약 하나뿐이어도)
-  await expect('caredone');
-  const ktwDone = await page.$$eval('.done-task-label', (els) => els.map((e) => e.textContent));
-  if (ktwDone.join(',') !== '투약') throw new Error(`강태우 2차 인증 완료 후 완료 화면 라벨: ${ktwDone}`);
-  // 2026-12-02 요청(재요청): 일부(투약)만 수행해도 남은 채혈이 있든 없든 매번 나간다 — MY환자로 시작했으므로
-  // 확인 → 환자허브가 아니라 바로 그 탭(MY환자)으로 돌아간다. 남은 채혈은 강태우를 다시 선택해 들어와 처리한다.
-  await tap('[data-act="ok"]', 'ktw-hub-after-med');
+  // 2차 인증 완료 → 바로 투약수행 → 완료 화면
+  await expect('done');
+  // started from the 환자허브 (MY환자): 확인 → 환자허브, the MY환자 page it came from
+  await tap('[data-act="ok"]', 'ktw-hub');
   await expect('hub');
-  if ((await hubTab()) !== 'my') throw new Error('MY환자로 시작한 care3는 수행 완료 후 그 탭으로 돌아가야 함');
+  if ((await hubTab()) !== 'my') throw new Error(`투약 from MY환자 should come back to MY환자: ${await hubTab()}`);
 
-  // 강태우를 다시 선택해 들어와 남은 채혈을 처리 (환자 재선택 — 통합화면에 머물지 않음)
+  // 강태우를 다시 골라 남은 채혈을 채혈하기 단독 화면에서 처리
   await tap('.myrow[data-pid="20733345"]', 'my-ktw-2');
-  await tap('.sheet .task-opt[data-k="care3"]', 'ktw-care3-2');
-  await expect('care3');
-  if (!(await page.$('.pcard.locked'))) throw new Error('강태우 재진입: should open locked');
-  await tap('[data-act="scan-patient"]', 'ktw-care3-wristband-2');
-  await expect('care3');
-  if (!(await page.$('[data-care="bld"]'))) throw new Error('강태우: 채혈 섹션이 남아 있어야 함');
-  await scanWedge('B2001'); // 강태우의 채혈관 바코드: 어느 업무인지(채혈) 스스로 알아보고 채혈 업무로 진행
-  if (await page.$('[data-care="bld"] [data-act="blood-confirm"]')) throw new Error('채혈 확인 버튼이 업무 리스트 안에 남아있음');
-  await tap('[data-act="care-perform"]', 'ktw-bld-done');
-  await expect('caredone');
-  const ktwBldDone = await page.$eval('.done-task-label', (e) => e.textContent);
-  if (ktwBldDone !== '채혈') throw new Error(`강태우 채혈 완료 화면 라벨: ${ktwBldDone}`);
+  if ((await sheetRows()) !== 'med:완료 1(off) / bld:대기 1관 / trf:오더 없음(off) / vital:17:00 예정') console.log('강태우 업무(2):', await sheetRows());
+  await tap('.sheet .task-opt[data-k="bld"]', 'ktw-bld');
+  await expect('wtask');
+  if (!(await page.$('.pcard.locked'))) throw new Error('강태우 채혈: should open locked');
+  await tap('[data-act="scan-patient"]', 'ktw-bld-wristband');
+  await expect('wtask');
+  await scanWedge('B2001');
+  if ((await footBtns()) !== '채혈관 스캔|채혈 확인') throw new Error(`강태우 채혈 buttons: ${await footBtns()}`);
+  await tap('[data-act="blood-confirm"]', 'ktw-bld-done');
+  await expect('wdone');
   await tap('[data-act="ok"]', 'ktw-bld-ok');
   await expect('hub');
   if ((await hubTab()) !== 'my') throw new Error('강태우 채혈 완료 후에도 MY환자 탭으로 돌아가야 함');
@@ -978,58 +980,47 @@ try {
   await expect('hub');
   if (!(await urgentHead()).includes('3건')) throw new Error(`안소율 card should be gone: ${await urgentHead()}`);
 
-  // MY환자 → 문가은 채혈 (2관), another patient's tube is 불일치
+  // MY환자 → 문가은 채혈 (2관), another patient's tube is 불일치 — v2.6: 채혈하기 · 투약하기를 각각 단독 화면에서
   await goMy();
   await tap('.myrow[data-pid="21033456"]', 'my-mge');
-  await tap('.sheet .task-opt[data-k="care3"]', 'mge-care3');
-  await expect('care3');
-  if (!(await page.$('.pcard.locked'))) throw new Error('문가은 care3: should open locked');
-  await tap('[data-act="scan-patient"]', 'mge-care3-wristband');
-  // 2026-11-27: 카드 선택 없이 채혈 목록이 바로 활성화(별도 잠금 없음)
-  await expect('care3');
+  await tap('.sheet .task-opt[data-k="bld"]', 'mge-bld');
+  await expect('wtask');
   await expectTitle('문가은(21033456)');
-  if (await page.$('.pcard.locked')) throw new Error('문가은: the wristband should activate care3');
-  if (!(await page.$('[data-care="bld"]'))) throw new Error('문가은: 채혈 섹션이 바로 열려야 함');
-  // 투약(미완료 오더 있음)·채혈 2개 업무가 함께 열려 있어 업무별 스캔 버튼이 없음(2026-11-30 요청)
-  if (await page.$('[data-care="bld"] [data-act="scan-tube"], [data-care="med"] [data-act="scan-drug"]')) {
-    throw new Error('복수 업무: 업무별 스캔 버튼이 없어야 함');
-  }
+  if (!(await page.$('.pcard.locked')) || !(await page.$('.task-lock .wcard.tube'))) throw new Error('문가은 채혈 should open locked');
+  await scanWedge('P21033456'); // the PDA scan button reads the wristband
+  await expect('wtask');
+  if (await page.$('.pcard.locked') || (await page.$('.task-lock'))) throw new Error('문가은: the wristband should activate 채혈');
   await scanWedge('B1001'); // 김철수's 채혈관
   await expectDialog('환자/채혈관 불일치');
   await tap('.dlg [data-sheet-act="ok"]', 'mge-mismatch-ok');
-  await tap('[data-act="care-scan"]', 'mge-tube-1'); // 공용 스캔 버튼: 채혈이 임박순으로 먼저라 채혈관을 읽음
-  await tap('[data-act="care-scan"]', 'mge-tube-2');
-  // 채혈 하나만 준비돼도 업무 리스트 안에는 버튼을 두지 않고 스캔 버튼과 함께 하단 공용 영역으로 옮긴다(2026-12-02 요청)
-  if (await page.$('[data-care="bld"] [data-act="blood-confirm"]')) throw new Error('채혈 확인 버튼이 업무 리스트 안에 남아있음');
-  if (!(await page.$('.sticky-foot.two-btns [data-act="care-scan"]'))) throw new Error('채혈만 준비됐을 때도 스캔+수행 버튼이 나란히 있어야 함');
-  const mgeSoloBtn = await page.$eval('[data-act="care-perform"]', (e) => e.textContent.trim());
-  if (mgeSoloBtn !== '수행하기') throw new Error(`채혈만 준비됐을 때 공용 영역 버튼 라벨: ${mgeSoloBtn}`);
-  await tap('[data-act="care-scan"]', 'mge-drug'); // 남은 스캔은 투약뿐 → 공용 스캔 버튼이 바로 투약 바코드를 읽음
-  // 채혈·투약이 동시에 준비되면 하나로 합치고(라벨은 그대로 '수행하기'), 더 스캔할 게 없으니 공용 스캔 버튼도 사라진다
-  if (await page.$('[data-care="bld"] [data-act="blood-confirm"], [data-care="med"] [data-act="administer"]')) {
-    throw new Error('업무 리스트 안에 수행 버튼이 남아있음');
-  }
-  if (await page.$('[data-act="care-scan"]')) throw new Error('더 스캔할 게 없으면 공용 스캔 버튼도 사라져야 함');
-  const mgeBatchBtn = await page.$eval('[data-act="care-perform"]', (e) => e.textContent.trim());
-  if (mgeBatchBtn !== '수행하기') throw new Error(`공용 수행 버튼 라벨: ${mgeBatchBtn}`);
-  await tap('[data-act="care-perform"]', 'mge-batch-perform');
-  await expect('caredone');
-  const mgeDone = await page.$$eval('.done-tcard', (cards) =>
-    cards.map((c) => ({ label: c.querySelector('.done-task-label')?.textContent || '', input: c.querySelector('.drow')?.children[1]?.textContent || '' })),
-  );
-  console.log('문가은 공용 수행 완료:', mgeDone);
-  if (mgeDone.length !== 2 || mgeDone[0].label !== '채혈' || mgeDone[1].label !== '투약') throw new Error(`공용 수행 완료 카드: ${JSON.stringify(mgeDone)}`);
-  if (!mgeDone[0].input.includes('Ca, Mg, P') || !mgeDone[1].input.includes('글루콘산칼슘')) throw new Error(`공용 수행 완료 입력값: ${JSON.stringify(mgeDone)}`);
-  // 2026-12-02 요청(재요청): PRN(투약)만 남아도 '다 했다'고 보고 통합화면에 머물지 않고 바로 환자허브로 —
-  // MY환자로 시작했으므로 그 탭으로 돌아간다.
-  await tap('[data-act="ok"]', 'mge-hub-after-batch');
+  await tap('[data-act="scan-tube"]', 'mge-tube-1');
+  await tap('[data-act="scan-tube"]', 'mge-tube-2');
+  await tap('[data-act="blood-confirm"]', 'mge-bld-done');
+  await expect('wdone');
+  const mgeBldIn = await page.$eval('.done-tcard .drow', (e) => e.children[1].textContent);
+  if (!mgeBldIn.includes('Ca, Mg, P')) throw new Error(`문가은 채혈 입력값: ${mgeBldIn}`);
+  await tap('[data-act="ok"]', 'mge-hub');
   await expect('hub');
-  if ((await hubTab()) !== 'my') throw new Error('MY환자로 시작한 care3는 수행 완료 후 그 탭으로 돌아가야 함');
+  if ((await hubTab()) !== 'my') throw new Error('MY환자로 시작한 채혈은 수행 완료 후 그 탭으로 돌아가야 함');
+  // 이어서 투약하기 (글루콘산칼슘)
+  await tap('.myrow[data-pid="21033456"]', 'my-mge-med');
+  await tap('.sheet .task-opt[data-k="med"]', 'mge-med');
+  await expect('task');
+  await tap('[data-act="scan-patient"]', 'mge-med-wristband');
+  await tap('[data-act="scan-drug"]', 'mge-drug');
+  if ((await footBtns()) !== '투약 바코드 스캔|투약수행') throw new Error(`문가은 투약 buttons: ${await footBtns()}`);
+  await tap('[data-act="administer"]', 'mge-med-done');
+  await expect('done');
+  const mgeMedIn = await page.$eval('.done-tcard .drow', (e) => e.children[1].textContent);
+  if (!mgeMedIn.includes('글루콘산칼슘')) throw new Error(`문가은 투약 입력값: ${mgeMedIn}`);
+  await tap('[data-act="ok"]', 'mge-hub-after-med');
+  await expect('hub');
+  if ((await hubTab()) !== 'my') throw new Error('MY환자로 시작한 투약은 수행 완료 후 그 탭으로 돌아가야 함');
   await goMy();
   await tap('.myrow[data-pid="21033456"]', 'my-mge-2');
   const mgeRows = await sheetRows();
   console.log('문가은 업무:', mgeRows);
-  if (!mgeRows.startsWith('care3:대기')) throw new Error(`문가은 should still have 투약 pending: ${mgeRows}`);
+  if (!mgeRows.includes('bld:완료')) throw new Error(`문가은 채혈 should be done: ${mgeRows}`);
   await tap('.sheet .task-detail', 'mge-detail');
   await expect('detail');
   await expectTitle('문가은(21033456)');
@@ -1121,12 +1112,13 @@ try {
   await scanWedge('P21033456');
   const qRows = await sheetRows();
   console.log('스캔 → 문가은:', qRows);
-  await tap('.sheet .task-opt[data-k="care3"]', 'qscan-care3');
-  await expect('care3');
-  // 스캔 화면에서 이미 읽은 팔찌이므로 care3도, 그 안의 투약 목록도 잠금 없이 바로 열림
-  if (await page.$('.pcard.locked')) throw new Error('스캔: care3 should open unlocked (wristband already scanned)');
+  if (qRows.includes('care3')) throw new Error(`v2.6: 스캔 업무 선택에 통합 메뉴가 남아 있음: ${qRows}`);
+  await tap('.sheet .task-opt[data-k="med"]', 'qscan-med');
+  await expect('task');
   await expectTitle('문가은(21033456)');
-  if (!(await page.$('[data-care="med"] .tube-hint'))) throw new Error('스캔 → 투약: the wristband should ask for the 투약 바코드');
+  // 스캔 화면에서 이미 읽은 팔찌이므로 투약 목록이 잠금 없이 바로 열리고 투약 바코드를 기다림
+  if (await page.$('.pcard.locked') || (await page.$('.scan-warn'))) throw new Error('스캔: the wristband should already count');
+  if (!(await page.$('.tube-hint'))) throw new Error('스캔 → 투약: the wristband should ask for the 투약 바코드');
   await leaveToHub('qscan-leave');
   await plus('ai-scan', 'qscan-2');
   await scanWedge('D6001');
@@ -1379,13 +1371,21 @@ try {
   // ---------- 앱 버전 · 업데이트 (시연) ----------
   await tap('[data-act="open-setting"]', 'ver-setting');
   const verNow = await page.$eval('.app-row .v b', (e) => e.textContent);
-  if (verNow !== 'v2.5.0') throw new Error(`current version: ${verNow}`);
+  if (verNow !== 'v2.6.0') throw new Error(`current version: ${verNow}`);
   if (await page.$('.ver-list')) throw new Error('버전 이력 should not be on the settings screen');
   await tap('[data-act="open-versions"]', 'ver-history');
   await expect('versions');
   // 현재 버전 opened, the others folded
   const opened = await page.$$eval('.ver-card.open .ver-head b', (els) => els.map((e) => e.textContent).join(','));
-  if (opened !== 'v2.5.0') throw new Error(`버전 이력 opened cards: ${opened}`);
+  if (opened !== 'v2.6.0') throw new Error(`버전 이력 opened cards: ${opened}`);
+  // v2.5.0(투약/채혈/수혈 통합)은 보관본: 변경 대신 보관된 빌드(/v2.5/)를 연다 — 여기선 열기 직전 팝업까지만 확인
+  await tap('[data-act="ver-toggle"][data-v="2.5.0"]', 'ver-open-2.5.0');
+  const archBtn = await page.$eval('[data-act="pick-version"][data-v="2.5.0"]', (e) => e.textContent.trim());
+  if (archBtn !== '보관본 열기') throw new Error(`v2.5.0 button: ${archBtn}`);
+  await tap('[data-act="pick-version"][data-v="2.5.0"]', 'ver-pick-2.5.0');
+  await expectDialog('보관된 버전 열기');
+  await tap('.dlg [data-sheet-act="cancel"]', 'ver-archive-cancel');
+  await expect('versions');
   await tap('[data-act="ver-toggle"][data-v="0.2.0"]', 'ver-open-0.2.0');
   await tap('[data-act="pick-version"][data-v="0.2.0"]', 'ver-pick-0.2.0');
   await expectDialog('이전 버전으로 변경');
@@ -1399,7 +1399,7 @@ try {
   await tap('[data-act="login-id"]', 'ver-login-blocked');
   await expectDialog('필수 업데이트');
   await tap('.dlg [data-sheet-act="ok"]', 'ver-force-update');
-  await waitFor(() => document.querySelector('.scr-splash .logo-ver')?.textContent === 'v2.5.0', 'updated to v2.5.0', 10000);
+  await waitFor(() => document.querySelector('.scr-splash .logo-ver')?.textContent === 'v2.6.0', 'updated to v2.6.0', 10000);
   await sleep(700);
   if (await dialog()) throw new Error(`latest version should not ask again: ${await dialog()}`);
 

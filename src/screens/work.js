@@ -18,24 +18,17 @@
 // patient (another patient's label is 불일치), and a patient without that order gets '수행할 오더 없음'.
 import { register, go, replace, backTo, rerender } from '../router.js';
 import {
-  header, button, aiButton, aiBarButton, AI_BAR_ACTIONS, statusBlock, doneCards, donePatientCard, doneTaskCard, patientCard, patientLine, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar, medList,
+  header, button, aiButton, aiBarButton, AI_BAR_ACTIONS, statusBlock, doneCards, patientCard, badge, esc, toast, closeSheet, openDialog, asset3d, resetBar,
 } from '../ui.js';
 import { icon } from '../icons.js';
-import { patientTitle, PATIENT, NURSE, DEMO_DATE, VITAL_STEP, bloodType, doneAt, doneWho } from '../data.js';
+import { PATIENT, NURSE, DEMO_DATE, VITAL_STEP, bloodType, doneAt, doneWho } from '../data.js';
 import { PATIENTS, DEFAULT_PID, patientByCode } from '../patients.js';
-import {
-  state, resetWork, resetPatient, selectPatient, completeTask, taskStatus, trfUnits, unitStatus, trfNext, trfLeft, recordVitals, pendingOrders, commitAdministration,
-  careChainStart,
-} from '../state.js';
-import {
-  openMedDialog, confirmReset, confirmMedScanReset, startCheck, openNoOrders, openScanSim, patientSims, FAIL_SIM, handleMedScan, medBody, administerMed, hamPending,
-  openTimeSheet, openStatusSheet, openExcludeSheet, undoExclude, firstOrder, drugSim, otherDrugSim,
-} from './med.js';
+import { state, resetWork, selectPatient, completeTask, taskStatus, trfUnits, unitStatus, trfNext, trfLeft, recordVitals } from '../state.js';
+import { openMedDialog, confirmReset, startCheck, openNoOrders, openScanSim, patientSims, FAIL_SIM } from './med.js';
 import { flagOf, startCamera, openPhotoSheet } from './vitals.js';
 import { startBag, openCheck } from './transfuse.js';
 import { voiceButton, openVoiceInput, flashVoiced } from '../vvoice.js';
 import { feedback } from '../feedback.js';
-import { closeSwipes } from '../swipe.js';
 
 export const KINDS = {
   bld: { title: '채혈하기', list: '채혈하기', action: '채혈수행' },
@@ -159,8 +152,7 @@ function nextBagCode() {
 }
 
 function showWork(kind) {
-  // care3(투약/채혈/수혈 통합)에 채혈·수혈 목록이 끼워져 있을 때는 그 화면을 다시 그린다(별도 'wtask' 화면으로 가지 않음).
-  if (document.querySelector('.scr-wtask') || document.querySelector('.scr-care3')) return rerender();
+  if (document.querySelector('.scr-wtask')) return rerender();
   replace('wtask', { kind }, 'fade');
 }
 
@@ -211,7 +203,7 @@ function bloodCard(o) {
     </div>`;
 }
 
-/** 채혈관 목록 (medlist-head + wcards) — 'wtask'(bld) 화면과 care3(투약/채혈/수혈 통합)가 함께 쓴다. */
+/** 채혈관 목록 (medlist-head + wcards). */
 function bldList(interactive) {
   const w = state.work.bld;
   const n = w.orders.length;
@@ -229,22 +221,13 @@ function bldList(interactive) {
 /**
  * 채혈 확인 버튼 옆에도 스캔 버튼을 항상 함께 둔다(스마트폰은 하드웨어 스캔 버튼이 없음, 2026-11-27 요청).
  * 수행 버튼과 나란히 놓일 땐 다른 화면(수혈하기 '혈액 스캔')과 같은 짧은 이름 + 같은 배경색(다른 수행 버튼과 통일)을 쓴다.
- * `hideScan`(care3에 투약/채혈/수혈이 2개 이상 함께 열렸을 때, 2026-11-30 요청): 업무마다 스캔 버튼을 두지 않고
- * 공용 스캔 버튼 하나만 쓰므로, 이 스캔 버튼은 빼고 수행 가능한 액션 버튼만 남긴다.
- * `hidePerform`(2026-12-01 요청): 투약·수혈도 함께 준비돼 하나의 '일괄 수행' 버튼으로 합쳐질 때, 이 버튼도 뺀다.
  */
-function bldFoot(hideScan = false, hidePerform = false) {
+function bldFoot() {
   const n = state.work.bld.orders.length;
   const done = bloodDone();
-  const scanBtn = (paired) => (hideScan ? '' : button(paired ? '채혈관 스캔' : done === 0 ? '채혈관 바코드 스캔' : '다른 채혈관 바코드 스캔', 'scan-tube', { long: 'scan-sim-tube' }));
-  if (done === n) {
-    const scan = scanBtn(true);
-    const perform = hidePerform ? '' : button('채혈 확인', 'blood-confirm', { cta: true });
-    const foot = scan + perform;
-    return foot ? `<div class="sticky-foot${scan && perform ? ' two-btns' : ''}">${foot}</div>` : '';
-  }
-  const scan = scanBtn(false);
-  return scan ? `<div class="sticky-foot">${scan}</div>` : '';
+  const scanBtn = (paired) => button(paired ? '채혈관 스캔' : done === 0 ? '채혈관 바코드 스캔' : '다른 채혈관 바코드 스캔', 'scan-tube', { long: 'scan-sim-tube' });
+  if (done === n) return `<div class="sticky-foot two-btns">${scanBtn(true)}${button('채혈 확인', 'blood-confirm', { cta: true })}</div>`;
+  return `<div class="sticky-foot">${scanBtn(false)}</div>`;
 }
 
 function bloodTask() {
@@ -425,26 +408,12 @@ function trfList(interactive) {
 /**
  * 혈액 스캔 버튼은 수행하기 · 확인 옆에 항상 함께 둔다(스마트폰은 하드웨어 스캔 버튼이 없음, 2026-11-27 요청).
  * 다른 수행 버튼과 배경색을 통일(흰 테두리 line 스타일 제거, 2026-11-27 요청).
- * `hideScan`(care3에 투약/채혈/수혈이 2개 이상 함께 열렸을 때, 2026-11-30 요청): 업무마다 스캔 버튼을 두지 않고
- * 공용 스캔 버튼 하나만 쓰므로, 이 스캔 버튼은 빼고 수행 가능한 액션 버튼만 남긴다.
- * `hidePerform`(2026-12-01 요청): 투약·채혈도 함께 준비돼 하나의 '일괄 수행' 버튼으로 합쳐질 때, 이 버튼도 뺀다.
  */
-function trfFoot(hideScan = false, hidePerform = false) {
-  const scan = (label) => (hideScan ? '' : `<button class="btn" data-act="scan-bag" data-long="scan-sim-bag">${label}</button>`);
-  if (!trfLeft().length) {
-    const s = scan('혈액 바코드 스캔');
-    const perform = hidePerform ? '' : button('확인', 'trf-finish', { cta: true });
-    const foot = s + perform;
-    return foot ? `<div class="sticky-foot${s && perform ? ' two-btns' : ''}">${foot}</div>` : '';
-  }
-  if (!trfNext()) {
-    const s = scan('혈액 바코드 스캔');
-    return s ? `<div class="sticky-foot">${s}</div>` : '';
-  }
-  const s = scan('혈액 스캔');
-  const perform = hidePerform ? '' : button(KINDS.trf.action, 'perform', { cta: true });
-  const foot = s + perform;
-  return foot ? `<div class="sticky-foot${s && perform ? ' two-btns' : ''}">${foot}</div>` : '';
+function trfFoot() {
+  const scan = (label) => `<button class="btn" data-act="scan-bag" data-long="scan-sim-bag">${label}</button>`;
+  if (!trfLeft().length) return `<div class="sticky-foot two-btns">${scan('혈액 바코드 스캔')}${button('확인', 'trf-finish', { cta: true })}</div>`;
+  if (!trfNext()) return `<div class="sticky-foot">${scan('혈액 바코드 스캔')}</div>`;
+  return `<div class="sticky-foot two-btns">${scan('혈액 스캔')}${button(KINDS.trf.action, 'perform', { cta: true })}</div>`;
 }
 
 /** The action button follows the list (design) and sticks to the bottom once the list is taller than the screen. */
@@ -929,357 +898,6 @@ register('wdone', {
 export function toWorkScan(kind) {
   resetWork();
   if (state.origin === 'hub') return backTo('hub');
-  // 투약/채혈/수혈 통합 업무: 한 건을 마치면(남은 업무가 있어도) 환자허브·MY환자는 그 탭으로, 업무메뉴 등은
-  // 팔찌 스캔 화면으로 바로 나간다 — careRestart()와 같은 정책 (2026-12-02 요청, 재요청으로 수정).
-  if (state.origin === 'care3') return state.careEntry === 'hub' ? backTo('hub') : careRestart();
   backTo(kind === 'vital' ? 'vital' : 'wtask', { kind });
   replace('wscan', { kind }, 'fade');
 }
-
-/* ---------------- 투약/채혈/수혈 통합 업무 (업무 메뉴 '투약/채혈/수혈' → 환자 팔찌 → 오더가 있는 업무만 한 화면에) ---------------- */
-const CARE_TASKS = ['med', 'bld', 'trf'];
-
-/**
- * '임박순' 정렬 기준 (2026-11-27 요청: 업무선택 카드 없이 바로 오더 정보를 이어붙여 보여주고, 그중 다음 수행
- * 시각이 가까운 순으로 배치): 투약은 다음 대기 중인(PRN 제외) 복용 시각, 채혈·수혈은 예정 시각이 따로 없어
- * 늘 '지금' 할 수 있는 일로 보고 가장 앞에 둔다.
- */
-function careDueScore(k) {
-  if (k !== 'med') return -1;
-  const toMin = (t) => t.split(':').reduce((h, m) => h * 60 + Number(m), 0);
-  const times = pendingOrders().filter((o) => o.now?.time && o.now.time !== '실시간').map((o) => toMin(o.now.time));
-  return times.length ? Math.min(...times) : 0; // PRN뿐이면 '지금' 취급
-}
-
-/** 오더가 있는 업무만, 임박순으로 (2026-11-27 요청: 오더 없는 업무는 아예 보여주지 않는다). */
-const careSections = () => CARE_TASKS.filter((k) => taskStatus(k).ok).sort((a, b) => careDueScore(a) - careDueScore(b));
-
-/** 업무선택 카드 없이 이어붙일 그 업무의 실제 내용 — med는 환자 확인만으로는 아직 한 단계(약봉투 스캔)가 남아
- * medBody()가 알아서 보여주고, 채혈·수혈은 care3에서 이미 환자가 확인되므로 곧장 활성 목록이 나온다.
- * `data-care`는 디자인상 의미는 없고, 어느 업무 블록인지 구분하기 위한 표식(테스트 선택자용).
- * `shared`(2개 이상의 업무가 함께 열렸을 때, 2026-11-30 요청): 업무마다 스캔 버튼을 두지 않고 공용 스캔 버튼
- * 하나만 쓰므로, 각 함수에 그대로 넘겨 자기 스캔 버튼을 빼게 한다. */
-const CARE_SECTION = {
-  // 약봉투 스캔 전에는 이 섹션만 흐리게(다른 섹션은 그대로 활성) — 기존 'task' 화면의 .task-lock 패턴 재사용.
-  med: (shared, hidePerform) => `<div data-care="med" class="${state.scan.drug ? '' : 'task-lock'}">${medBody({ hideScan: shared, hidePerform })}</div>`,
-  bld: (shared, hidePerform) => `<div data-care="bld">${bldList(true)}${bldFoot(shared, hidePerform)}</div>`,
-  trf: (shared, hidePerform) => `<div data-care="trf">${trfList(true)}${trfFoot(shared, hidePerform)}</div>`,
-};
-/** 팔찌 스캔 전: 오더 내용만 흐리게 미리 보여준다(업무마다 따로 '환자 팔찌 스캔'을 다시 묻지 않음). */
-const CARE_PREVIEW = {
-  med: () => `<div data-care="med">${medList()}</div>`,
-  bld: () => `<div data-care="bld">${bldList(false)}</div>`,
-  trf: () => `<div data-care="trf">${trfList(false)}</div>`,
-};
-
-/**
- * 공용 스캔 버튼 (2026-11-30 요청): 환자 바코드가 확인된 상태에서 투약/채혈/수혈 중 2개 이상이 함께 열려 있으면,
- * 업무마다 스캔 버튼을 두지 않고 하나만 두고 스캔된 바코드(처방 · 채혈관 · 혈액)로 그 업무가 바로 진행된다.
- */
-function careNeedsScan(k) {
-  if (k === 'med') return !state.scan.drug;
-  if (k === 'bld') return bloodLeft().length > 0;
-  if (k === 'trf') return trfLeft().length > 0;
-  return false;
-}
-/**
- * 공용 스캔 버튼이 지금 우선 채워야 할 업무인지 — 수혈은 혈액팩이 많아(최대 8개) '스캔이 남음'이 한참
- * 유지되는데, 바로 수행할 혈액팩(ok)이 이미 하나 생겼으면 더 이상 급하지 않다. 그 상태에서도 계속 수혈만
- * 채워 아직 한 번도 스캔 안 한 투약이 영영 공용 버튼 차례를 못 받는 문제를 막는다(2026-12-02 요청) — 채혈은
- * 금방 끝나는 업무라 그대로(시작했으면 끝까지) 우선한다.
- */
-function careScanPriority(k) {
-  if (k === 'med') return !state.scan.drug;
-  if (k === 'trf') return !trfUnits().some(({ unit }) => unitStatus(unit) === 'ok');
-  return true; // bld: 짧게 끝나는 업무라 시작했으면 끝까지 그대로 우선한다
-}
-/** 그 업무에서 다음에 스캔할 기본 바코드 (업무별 '스캔' 버튼이 평소 읽는 것과 같다). */
-function careScanCode(k) {
-  if (k === 'med') return firstOrder().code;
-  if (k === 'bld') return (bloodLeft()[0] || state.work.bld.orders[0]).code;
-  return nextBagCode();
-}
-/** 길게 누르기 시뮬레이션: 아직 스캔이 남은 업무들의 바코드를 모두 모은다. */
-function careScanSims(kinds) {
-  const items = [];
-  if (kinds.includes('med') && careNeedsScan('med')) items.push(drugSim(), otherDrugSim());
-  if (kinds.includes('bld') && careNeedsScan('bld')) items.push(...tubeSims());
-  if (kinds.includes('trf') && careNeedsScan('trf')) items.push(...bagSims().filter((it) => it !== FAIL_SIM));
-  items.push(FAIL_SIM);
-  return items;
-}
-/**
- * 공용 수행 버튼 (2026-12-01 요청, 2026-12-02 요청으로 두 차례 범위 확장): 지금 뭔가 할 수 있는 업무가 하나라도
- * 있으면("준비됨") 몇 개든 '수행하기' 버튼 하나로 받는다. 그중 "지금 바로"(별도 화면 없이) 끝낼 수 있는 것은
- * 한 번에 조용히 처리하고, 고위험약물 2차 인증·수혈 다음 혈액팩 수행하기처럼 별도 화면이 필요한 것은 순서대로
- * (임박순) 하나씩 이어서 처리한다 — 전부 끝나면 한 완료 화면(caredone)에 모아 보여준다(순서도 반영).
- */
-function careBatchReady(k) {
-  if (k === 'med') return state.scan.drug && pendingOrders().length > 0 && !hamPending();
-  if (k === 'bld') return state.work.bld.orders.length > 0 && bloodLeft().length === 0;
-  // 수혈: 더 수행할 혈액팩이 없어 '확인'만 누르면 되는 경우만 — 이중 확인이 필요한 수행하기는 따로(careReady) 다룬다.
-  if (k === 'trf') return state.work.trf.orders.length > 0 && !trfLeft().length;
-  return false;
-}
-/** "준비됨" 전체 — 지금 바로 끝나는 것(careBatchReady)과 별도 화면이 필요한 것(2차 인증·수행하기)을 합친 범위. */
-function careReady(k) {
-  if (k === 'med') return state.scan.drug && pendingOrders().length > 0;
-  if (k === 'trf') return state.work.trf.orders.length > 0 && (!trfLeft().length || !!trfNext());
-  return careBatchReady(k);
-}
-/** care3 하단 공용 영역: 스캔 버튼과 수행 버튼, 최대 둘만 둔다(2026-12-02 요청). */
-function careFoot(kinds) {
-  const scanBtn = kinds.some(careNeedsScan) ? button('바코드 스캔', 'care-scan', { long: 'care-scan-sim' }) : '';
-  const performBtn = kinds.some(careReady) ? button('수행하기', 'care-perform', { cta: true }) : '';
-  const pieces = [scanBtn, performBtn].filter(Boolean);
-  if (!pieces.length) return '';
-  return `<div class="sticky-foot${pieces.length === 2 ? ' two-btns' : ''}">${pieces.join('')}</div>`;
-}
-/** 공용 수행 버튼으로 "지금 바로" 끝낼 수 있는 업무들을 조용히 마치고(완료 화면으로 튀지 않고), 결과를 모은다. */
-function carePerformBatch(batch) {
-  const tasks = [];
-  for (const k of batch) {
-    if (k === 'med') {
-      const given = pendingOrders();
-      const rows = [
-        ['입력값', given.map((o) => o.name).join(', ')],
-        ['수행일시', doneAt(given[0]?.now?.time)],
-        ['담당자', doneWho(given[0]?.now?.who)],
-      ];
-      commitAdministration();
-      tasks.push({ label: '투약', rows });
-    } else if (k === 'bld') {
-      const rows = doneRows('bld');
-      completeTask('bld', state.work.bld.orders[0].now.time);
-      tasks.push({ label: '채혈', rows });
-    } else if (k === 'trf') {
-      tasks.push({ label: '수혈', rows: [['입력값', '수혈 종료'], ['수행일시', doneAt(nowHHMM())], ['담당자', doneWho(NURSE.label)]] });
-    }
-  }
-  return tasks;
-}
-
-/**
- * 지금 환자의 처방 · 채혈관 · 혈액(번호/제제) 중 어느 라벨인지 — 이 환자의 실제 오더뿐 아니라, 접두사(D·B·T)나
- * 다른 환자의 오더로도 알아본다(그래야 바코드를 해당 업무 핸들러로 넘겨 '환자/처방(채혈관·혈액) 불일치'를
- * 정확히 띄울 수 있다 — 지금 환자 오더만 보면 다른 환자의 바코드는 그냥 '인식할 수 없음'으로 끝나버린다).
- */
-function careOwnKind(c) {
-  if (state.orders.some((o) => o.code === c) || /^D\d+/.test(c)) return 'med';
-  if (workOwner('bld', c) || /^B\d+/.test(c)) return 'bld';
-  if (workOwner('trf', c) || trfUnits().some((x) => x.unit === c) || /^T\d+/.test(c)) return 'trf';
-  return null;
-}
-
-/**
- * 환자 팔찌로 이 환자를 확인(업무 카드별 목록이 함께 열림), 또는 환자 확인 후라면
- * 처방 · 채혈관 · 혈액 바코드로 그 업무 목록을 바로 조작한다 (2026-11-27 요청).
- */
-function handleCareScan(code) {
-  const c = String(code).trim().toUpperCase();
-  if (!c || c === '#FAIL') return openMedDialog('fail');
-  const p = patientByCode(c);
-  if (p) {
-    if (state.care3Scanned && p.id === state.pid) return toast('이미 확인된 환자입니다.');
-    selectPatient(p.id);
-    careUnlock();
-    return rerender();
-  }
-  if (!state.care3Scanned) {
-    // 팔찌가 아닌 라벨: 지금 환자로 보고 잠금 해제 (다른 화면들처럼 데모가 항상 진행되도록)
-    selectPatient(state.pid);
-    careUnlock();
-    return rerender();
-  }
-  const kind = careOwnKind(c);
-  if (!kind) return toast('인식할 수 있는 처방·채혈관·혈액 바코드가 아닙니다.');
-  if (!taskStatus(kind).ok) return openNoOrders(kind);
-  state.origin = 'care3';
-  if (kind === 'med') return handleMedScan(c);
-  return handleWorkScan(kind, c);
-}
-
-/** care3 환자 팔찌 확인: 투약/채혈/수혈 목록이 카드 선택 없이 한 화면에 함께 활성화된다(2026-11-27 요청). */
-function careUnlock() {
-  state.care3Scanned = true;
-  state.scan.patient = true;
-  state.work.bld.scan.patient = true;
-  state.work.trf.scan.patient = true;
-}
-
-/**
- * '투약/채혈/수혈' 진입점. `pid` 없이(메뉴·AI 커맨드바) 들어오면 팔찌 스캔부터, 끝나면 다음 환자의 팔찌 스캔
- * 화면으로 돌아간다. `pid`로(환자허브 긴급 카드·MY환자 업무 선택 시트) 들어오면 그 환자가 미리 선택된 채(여전히
- * 팔찌 스캔은 다시 거침) 시작하고, 끝나면 환자허브(원래 있던 탭)로 돌아간다.
- * `scanned: true`(스캔 화면에서 팔찌를 이미 읽고 들어온 경우, quick.js)면 팔찌를 다시 묻지 않고 바로 열린다 —
- * 이 경우도 '그 업무의 바코드 스캔 화면'으로 돌아가는 쪽이라 `entry`로 'menu'를 명시해 넘겨받는다.
- */
-export function startCare3(pid, { scanned = false, entry } = {}) {
-  if (pid) selectPatient(pid);
-  if (scanned) careUnlock();
-  else state.care3Scanned = false;
-  state.origin = 'care3';
-  state.careEntry = entry || (pid ? 'hub' : 'menu');
-  go('care3', { pid: pid || null });
-}
-
-/**
- * 업무메뉴·AI 커맨드바·스캔으로 시작한(환자허브를 거치지 않은) 투약/채혈/수혈에서 업무를 하나 마쳤을 때: 환자허브로
- * 가지 않고 다음 환자의 팔찌 스캔 화면(이 화면 자체의 잠금 상태)으로 돌아간다 — 투약·채혈·수혈 단독 화면의
- * toScan()·toWorkScan()과 같은 동작. **그 환자에게 다른 업무가 남아 있어도 통합화면에 계속 머물지 않고 매번
- * 나간다** — 더 할 일이 있으면 환자허브·환자리스트(또는 다시 팔찌 스캔)에서 그 환자를 다시 선택해 들어온다
- * (2026-12-02 요청, 재요청으로 "일부만 수행해도 매번 나간다"로 수정).
- */
-export function careRestart() {
-  resetPatient();
-  resetWork();
-  state.care3Scanned = false;
-  replace('care3', { pid: null }, 'fade');
-}
-
-/**
- * 공용 수행 버튼으로 2개 이상의 업무를 한 번에 마쳤을 때의 완료 화면 (2026-12-01 요청): 업무마다 따로
- * '수행 완료' 화면을 거치지 않고, 환자 요약 카드 하나 + 업무별 수행 요약 카드를 한 화면에 모아 보여준다.
- */
-register('caredone', {
-  bg: 'screen',
-  render: ({ tasks = [] }) => `
-    ${header({ title: '투약/채혈/수혈' })}
-    <div class="screen-body scroll done-body">
-      ${statusBlock({ title: '수행 완료', desc: '환자 및 처방 바코드 교차 검증 후\nEMR 시스템에 실시간 전송되었습니다.', noIcon: true })}
-      ${donePatientCard()}
-      ${tasks.map((t) => doneTaskCard(t.rows, t.label)).join('')}
-    </div>
-    <div class="screen-foot">${button('확인', 'ok')}</div>`,
-  actions: {
-    'patient-detail': () => go('detail'),
-    // 이 환자에게 다른 업무가 남아 있어도 통합화면에 계속 머물지 않고 바로 원래 복귀처로 — 환자허브·MY환자는
-    // 있던 탭, 업무메뉴·AI 커맨드바·스캔은 다음 환자의 팔찌 스캔 화면. 남은 업무는 환자를 다시 선택해 들어와
-    // 처리한다 (2026-12-02 요청, 재요청으로 "일부만 수행해도 매번 나간다"로 수정).
-    ok: () => (state.careEntry === 'hub' ? backTo('hub') : careRestart()),
-  },
-});
-
-register('care3', {
-  bg: 'screen',
-  render: () => {
-    const hdr = header({ title: '투약/채혈/수혈', left: 'back', right: 'menu' });
-    const prn = state.orders.some((o) => o.prn);
-    const kinds = careSections();
-    if (!state.care3Scanned) {
-      const body = kinds.map((k) => CARE_PREVIEW[k]()).join('');
-      return `${hdr}${resetBar()}
-        <div class="screen-body scroll task-w task-lock">
-          <div class="task-top">${aiButton()}${lockHint('이어서 투약·채혈·수혈 오더를 확인합니다.')}${patientCard({ prn, locked: true })}</div>
-          ${body}
-          ${scanPatientButton()}
-        </div>`;
-    }
-    if (!kinds.length) {
-      return `${hdr}
-        <div class="screen-body center-status">
-          ${patientLine()}
-          <span class="spacer" style="flex-grow: 204"></span>
-          ${statusBlock({ img: 'check-blue', title: '업무 완료', desc: '투약·채혈·수혈 업무가 모두 처리되었습니다.' })}
-          <span class="spacer" style="flex-grow: 263"></span>
-        </div>
-        <div class="screen-foot">${button('확인', 'care-done')}</div>`;
-    }
-    // 업무가 2개 이상 함께 열려 있으면 업무마다 스캔·수행 버튼을 두지 않고 하단 공용 영역 하나로 모은다
-    // (2026-11-30·2026-12-02 요청) — 1개뿐이면 지금처럼 그 업무 혼자 자기 버튼을 그대로 쓴다.
-    const shared = kinds.length > 1;
-    const body = kinds.map((k) => CARE_SECTION[k](shared, shared)).join('');
-    return `${hdr}${resetBar()}
-      <div class="screen-body scroll task-w">
-        <div class="task-top">${aiBarButton()}${patientCard({ prn, confirmed: true })}</div>
-        ${body}
-        ${shared ? careFoot(kinds) : ''}
-      </div>`;
-  },
-  actions: {
-    ...AI_BAR_ACTIONS,
-    'hdr-back': () => confirmReset('hub'),
-    'hdr-menu': () => confirmReset('menu'),
-    'reset-scan': () => confirmReset('hub'),
-    'reset-med-scan': () => confirmMedScanReset(),
-    'ai-scan': () => go('qscan'),
-    'ai-photo': () => openPhotoSheet(),
-    'patient-detail': () => go('detail'),
-    'prn-info': () => openMedDialog('prn'),
-    'scan-patient': () => handleCareScan(PATIENT.barcode),
-    'scan-sim-patient': () => openScanSim([...patientSims(), FAIL_SIM], handleCareScan),
-    // 업무 2개 이상이 함께 열렸을 때 쓰는 공용 스캔 버튼 — 스캔된 바코드로 handleCareScan이 알맞은 업무로 넘긴다.
-    'care-scan': () => {
-      const needy = careSections().filter(careNeedsScan);
-      const kind = needy.find(careScanPriority) || needy[0];
-      if (!kind) return;
-      const code = careScanCode(kind);
-      if (!code) return toast('확인할 혈액백이 없습니다.');
-      handleCareScan(code);
-    },
-    'care-scan-sim': () => openScanSim(careScanSims(careSections()), handleCareScan),
-    // 공용 수행 버튼 (2026-12-01 요청, 2026-12-02 요청으로 1개뿐이어도 적용): "지금 바로" 수행 가능한 업무를
-    // 한 번에 마치고, 결과를 한 완료 화면에 모아 보여준다.
-    // 공용 수행 버튼 (2026-12-02 요청: 순서도 반영, 같은 날 재요청으로 2차 인증은 몇 건이든 한 번만 수행):
-    // 지금 바로 끝나는 업무는 한 번에 조용히 처리하고, 별도 화면(2차 인증)이 필요한 업무가 있으면 임박순으로
-    // 가장 먼저인 것 하나만 실제로 거치며, 나머지는 그 인증으로 같이 확인된 것으로 보고 화면 없이 바로 마친다.
-    'care-perform': () => {
-      const ready = careSections().filter(careReady);
-      if (!ready.length) return;
-      const instant = ready.filter(careBatchReady);
-      const needsAuth = ready.filter((k) => !careBatchReady(k));
-      const tasks = instant.length ? carePerformBatch(instant) : [];
-      if (!needsAuth.length) return go('caredone', { tasks });
-      careChainStart(tasks, needsAuth.slice(1));
-      startCheck(needsAuth[0]);
-    },
-    voice: () => {
-      if (!state.care3Scanned) return toast('환자 팔찌 스캔 후 음성간호메모를 진행할 수 있습니다.');
-      state.voice.origin = 'care3';
-      go('voice', { step: 'record' });
-    },
-    // 투약
-    'scan-drug': () => handleMedScan(firstOrder().code),
-    'scan-sim-drug': () => openScanSim([drugSim(), otherDrugSim(), FAIL_SIM], handleMedScan),
-    mode: (t) => {
-      state.planMode = t.dataset.mode;
-      rerender();
-    },
-    'time-sheet': (t) => openTimeSheet(t.dataset.id),
-    'status-sheet': (t) => openStatusSheet(t.dataset.id),
-    excl: (t) => openExcludeSheet(t.dataset.id),
-    'swipe-close': () => closeSwipes(),
-    'excl-undo': (t) => undoExclude(t.dataset.id),
-    administer: () => administerMed(),
-    // 채혈
-    'scan-tube': () => handleBloodScan((bloodLeft()[0] || state.work.bld.orders[0]).code, null),
-    'scan-sim-tube': () => openSim('bld', 'tube'),
-    'blood-confirm': () => {
-      if (bloodLeft().length) return toast('모든 채혈관 바코드를 먼저 스캔해 주세요.');
-      completeTask('bld', state.work.bld.orders[0].now.time);
-      go('wdone', { kind: 'bld' });
-    },
-    // 수혈
-    'scan-bag': () => {
-      const c = nextBagCode();
-      if (!c) return toast('확인할 혈액백이 없습니다.');
-      handleWorkScan('trf', c);
-    },
-    'scan-sim-bag': () => openSim('trf', 'bag'),
-    'trf-check': (t) => openCheck(state.pid, t.dataset.unit),
-    'trf-finish': () => toWorkScan('trf'),
-    perform: () => {
-      const next = trfNext();
-      if (!next) return toast('혈액백의 혈액번호와 혈액제제 바코드를 먼저 스캔해 주세요.');
-      return state.work.trf.checked[next.o.id] ? startBag(true) : startCheck('trf');
-    },
-    // 환자허브(긴급 카드)·MY환자로 시작했으면 있던 탭 그대로 환자허브로, 업무메뉴·AI 커맨드바·스캔으로 시작했으면
-    // 환자허브로 가지 않고 다음 환자의 팔찌 스캔 화면으로 (2026-12-02 요청, state.careEntry).
-    'care-done': () => (state.careEntry === 'hub' ? backTo('hub') : careRestart()),
-  },
-  onBack: () => {
-    confirmReset('hub');
-    return true;
-  },
-  onScan: (code) => handleCareScan(code),
-});
