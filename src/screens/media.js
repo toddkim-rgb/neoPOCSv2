@@ -5,7 +5,7 @@
 // 사라짐). 마이크를 쓸 수 없으면 시연 녹음(시간만 기록), 버튼을 길게 누르면 시연 자료를 추가합니다.
 // 저장한 자료는 환자 상세 카드에 사진 기록(주입 펌프 · 환부 · 기타)과 함께 최신순으로 보이고, 누르면 보기 · 메모 수정 · 삭제.
 import { register, go, pop, rerender } from '../router.js';
-import { header, button, esc, toast, openSheet, closeSheet, openDialog, patientLine, badge } from '../ui.js';
+import { header, button, esc, toast, openSheet, closeSheet, openDialog, badge, patientCard } from '../ui.js';
 import { icon } from '../icons.js';
 import { NURSE, DEMO_DATE } from '../data.js';
 import { state, selectPatient } from '../state.js';
@@ -141,7 +141,7 @@ register('mlist', {
     return `
       ${header({ title: '멀티미디어', left: 'back' })}
       <div class="screen-body scroll media-add">
-        ${patientLine()}
+        ${patientCard({ act: null, confirmed: true })}
         <div class="medlist-head"><span class="l"><span class="medlist-title gtext">기록된 멀티미디어</span></span>${badge(`총 ${rows.length}건`, 'count-grad')}</div>
         <div class="ph-list">${rows.length ? rows.map((r) => r[1]).join('') : '<p class="ph-empty">사진 · 동영상 · 음성기록이 없습니다.</p>'}</div>
         <button class="ph-shoot" data-act="media-add">${icon.add}<span>추가</span><small>사진 · 동영상 · 음성기록</small></button>
@@ -329,7 +329,7 @@ register('media', {
     return `
       ${header({ title: '멀티미디어 추가', left: 'back' })}
       <div class="screen-body scroll media-add">
-        ${patientLine()}
+        ${patientCard({ act: null, confirmed: true })}
         <div class="md-adds">
           ${addBtn('photo', icon.camera, '사진 촬영')}
           ${addBtn('video', icon.video, '동영상 촬영')}

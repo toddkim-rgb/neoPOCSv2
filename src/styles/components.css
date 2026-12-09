@@ -465,29 +465,24 @@ html.shot .screen {
 .pcard.ok {
   border-color: var(--c-blue);
 }
-/* 팔찌 스캔 전: 환자정보 비활성 — 흐리게, '환자 미확인' (스캔하면 ✓ 환자 확인) */
-.pcard.locked {
-  border-style: dashed;
-}
-.pcard.locked .pn,
-.pcard.locked .pid,
-.pcard.locked .pcard-row {
-  opacity: 0.42;
-}
-.pcard.locked .mini {
-  filter: grayscale(1);
-}
+/* 팔찌 스캔 전 (2026-12-09 요청): 환자정보는 그대로 보이고, 카드 안 아래에 노란 주의 박스 '환자 바코드를 스캔해주세요.'
+   (스캔하면 박스가 사라지고 ✓ 환자 확인 + 초기화 버튼) */
 .pcard-lock {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 10px;
-  background: var(--c-line);
-  font-size: 12px;
-  line-height: 13px;
-  font-weight: 600;
-  color: var(--c-slate);
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid #f0a24a;
+  border-radius: 8px;
+  background: #fffbea;
+  font-size: 15px;
+  line-height: 18px;
+  color: var(--c-text);
+}
+.pcard-lock img {
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
 }
 .pcard-go {

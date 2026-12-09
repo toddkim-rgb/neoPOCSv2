@@ -18,7 +18,7 @@
 // 채운 뒤 그 화면으로 돌아갑니다 (용도 선택 · 팔찌 스캔 없음).
 import { Capacitor } from '@capacitor/core';
 import { register, go, replace, pop, rerender } from '../router.js';
-import { header, button, statusBlock, badge, esc, toast, openSheet, closeSheet, patientLine } from '../ui.js';
+import { header, button, statusBlock, badge, esc, toast, openSheet, closeSheet, patientLine, patientCard } from '../ui.js';
 import { icon } from '../icons.js';
 import { PATIENT, NURSE, patientTitle } from '../data.js';
 import { state, completeTask, selectPatient, recordVitals } from '../state.js';
@@ -1064,7 +1064,7 @@ register('vreview', {
     return `
       ${header({ title: '활력징후', left: 'back', right: 'close' })}
       <div class="screen-body scroll ocr-review">
-        ${patientKnown() ? patientLine() : ''}
+        ${patientKnown() ? patientCard({ act: null, confirmed: true }) : ''}
         ${o.manual ? `
         <h2 class="vr-title gtext">활력징후 직접 입력</h2>
         <p class="vr-desc">${attach ? '첨부한' : '촬영한'} 이미지에서 측정값을 인식하지 못했습니다.<br>환자 모니터를 보고 측정값을 직접 입력해 주세요.</p>

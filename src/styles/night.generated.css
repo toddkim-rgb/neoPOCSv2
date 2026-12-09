@@ -49,6 +49,10 @@ html.night .mini-badge.prn {
   background: #163041;
 }
 /* components.css */
+html.night .pcard-lock {
+  background: #413916;
+}
+/* components.css */
 html.night .medlist {
   background: var(--n-card);
 }
@@ -299,12 +303,20 @@ html.night .vv-chip.miss {
   background: var(--n-card-2);
 }
 /* screens.css */
+html.night .set-room {
+  background: rgba(35, 43, 56, 0.95);
+}
+/* screens.css */
 html.night .set-stat {
   background: var(--n-card);
 }
 /* screens.css */
 html.night .set-card {
   background: var(--n-card);
+}
+/* screens.css */
+html.night .set-gbody {
+  background: var(--n-card-2);
 }
 /* screens.css */
 html.night .set-row {
@@ -348,7 +360,32 @@ html.night .memo-group {
   background: var(--n-card);
 }
 /* screens.css */
-html.night .vr-script {
+html.night .vr-card {
+  border: 1px solid var(--n-line);
+  background: rgba(35, 43, 56, 0.55);
+}
+/* screens.css */
+html.night .vr-body {
+  background: var(--n-card);
+}
+/* screens.css */
+html.night .vr-item {
+  background: var(--n-card);
+}
+/* screens.css */
+html.night .vr-script.memo-script {
+  background: var(--n-card);
+}
+/* screens.css */
+html.night .vr-script .memo-toggle {
+  background: #1a2b3d;
+}
+/* screens.css */
+html.night .vr-chat {
+  background: var(--n-card-2);
+}
+/* screens.css */
+html.night .vr-script .resum {
   background: var(--n-card);
 }
 /* screens.css */

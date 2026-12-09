@@ -9,7 +9,7 @@
 // Records are kept per patient (state.pt[pid].photos) and listed on 환자 상세 '사진 기록'.
 // Not in the Figma file: built from the existing cards, chips, check rows and status blocks.
 import { register, replace, pop, rerender } from '../router.js';
-import { header, button, esc, toast, openSheet, closeSheet, patientLine, badge, statusBlock } from '../ui.js';
+import { header, button, esc, toast, openSheet, closeSheet, patientLine, patientCard, badge, statusBlock } from '../ui.js';
 import { icon } from '../icons.js';
 import { NURSE, DEMO_DATE } from '../data.js';
 import { state } from '../state.js';
@@ -172,7 +172,7 @@ register('vpump', {
     return `
       ${header({ title: '주입 펌프', left: 'back', right: 'close' })}
       <div class="screen-body scroll ocr-review ph-review">
-        ${known ? patientLine() : ''}
+        ${known ? patientCard({ act: null, confirmed: true }) : ''}
         <h2 class="vr-title ask gtext">${
           f.read ? `${v.attach ? '주입 펌프 사진을 첨부하신 것 같습니다.' : '주입 펌프를 촬영하신 것 같습니다.'}<br>주입 정보를 기록할까요?` : '주입 펌프 정보를<br>직접 입력해 주세요.'
         }</h2>
@@ -284,7 +284,7 @@ register('vwound', {
     return `
       ${header({ title: '환자 상태 사진', left: 'back', right: 'close' })}
       <div class="screen-body scroll ocr-review ph-review">
-        ${patientKnown() ? patientLine() : ''}
+        ${patientKnown() ? patientCard({ act: null, confirmed: true }) : ''}
         <h2 class="vr-title ask gtext">${
           v.shows === 'wound' ? '환부 사진으로 보입니다.<br>상처 기록으로 저장할까요?' : '환자 상태 사진을<br>기록합니다.'
         }</h2>
@@ -411,7 +411,7 @@ register('vother', {
     return `
       ${header({ title: '사진 첨부', left: 'back', right: 'close' })}
       <div class="screen-body scroll ocr-review ph-review">
-        ${patientKnown() ? patientLine() : ''}
+        ${patientKnown() ? patientCard({ act: null, confirmed: true }) : ''}
         <h2 class="vr-title ask gtext">${isDoc ? '손글씨 메모가 인식되었습니다.<br>미리보기를 확인해 주세요.' : '사진을 간호기록에<br>첨부합니다.'}</h2>
         ${mediaCard(v, isDoc ? badge('문서 인식됨', 'count-grad') : '')}
         <section class="ocr-card ph-form">

@@ -133,7 +133,10 @@ stage.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]');
   if (!t || t.closest('#sheet-layer')) return;
   const cur = currentScreen();
-  const fn = cur?.screen.actions?.[t.dataset.act];
+  let fn = cur?.screen.actions?.[t.dataset.act];
+  // 환자카드의 '환자정보 초기화' 버튼 (2026-12-09: 팔찌 스캔 후 환자정보가 보이는 모든 진행 화면 공통) — 화면이 따로
+  // 정하지 않았으면 업무 화면과 같은 확인 팝업 → 진행 중인 기록은 저장하지 않고 환자허브로
+  if (!fn && t.dataset.act === 'reset-scan') fn = () => openMedDialog('reset', { then: 'hub' });
   if (fn) {
     e.preventDefault();
     // the PDA scan buttons stand for the laser scanner: 스캔음 (주간) · 진동 (야간)

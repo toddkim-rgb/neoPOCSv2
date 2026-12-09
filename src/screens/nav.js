@@ -10,6 +10,8 @@ import { startMenu } from '../aibar.js';
 import { installed } from '../versions.js';
 import { appInfoSection, APP_INFO_ACTIONS } from './update.js';
 import { wake } from '../pii.js';
+import { openMediaList } from './media.js';
+import { askPatient } from '../patientscan.js';
 import { isNight, applyNight } from '../night.js';
 
 const ALARM_MIN = [10, 20, 30];
@@ -71,7 +73,7 @@ function alarmGroup(g) {
       </div>`,
     )
     .join('');
-  return `<div class="set-card open" style="border-color:${g.color}">${head}<div class="set-gbody" style="background:${g.color}14">${rows}</div></div>`;
+  return `<div class="set-card open" style="border-color:${g.color}">${head}<div class="set-gbody">${rows}</div></div>`;
 }
 
 /* ---------------- 상세 알림 설정 (neo-nav-setting-02) ---------------- */
@@ -122,8 +124,9 @@ register('setting', {
     ${header({ title: '사용자 설정', right: 'close', align: 'left' })}
     <div class="screen-body scroll setting">
       <div class="set-user">
-        <p class="set-hello">안녕하세요, ${NURSE.name}님(${NURSE.no})</p>
-        <p class="set-meta">근무위치 : ${esc(state.room || '미설정')}</p>
+        <p class="set-hello">안녕하세요, ${NURSE.name}님</p>
+        <p class="set-meta"><span>${NURSE.no}</span><span>직책 : ${NURSE.role}</span><span>진료과 : ${NURSE.dept}</span></p>
+        <button class="set-room" data-act="room"><b>주사실 설정</b><span>${esc(state.room || '미설정')}</span>${icon.chevronRight}</button>
       </div>
       <div class="set-stats">
         <button class="set-stat" data-act="to-tab" data-tab="urgent"><span>긴급처리업무</span><b class="gtext">${urgentCount()}건</b></button>
@@ -149,6 +152,8 @@ register('setting', {
     </div>`,
   actions: {
     'hdr-close': () => pop(),
+    // 주사실 설정 (2026-12-09: 햄버거메뉴 타일에서 사용자 설정 상단 카드로 이동)
+    room: () => openRoomSheet(),
     'to-tab': (t) => {
       state.hubTab = t.dataset.tab;
       backTo('hub');
@@ -245,9 +250,9 @@ register('navmenu', {
     ${header({ title: `${NURSE.name}(${esc(state.room || '근무위치 미설정')})`, right: 'close', align: 'left', titleAct: 'open-setting' })}
     <div class="screen-body scroll navmenu">
       <div class="nav-tiles">
-        <button class="nav-tile" data-act="home"><img src="${asset3d('nav-home')}" alt=""><span>홈(환자 허브)</span></button>
-        <button class="nav-tile" data-act="room"><img src="${asset3d('nav-room')}" alt=""><span>주사실 설정${state.room ? `<small>${esc(state.room)}</small>` : ''}</span></button>
+        <button class="nav-tile wide" data-act="home"><img src="${asset3d('nav-home')}" alt=""><span>홈(환자 허브)</span></button>
         <button class="nav-tile wide" data-act="memos"><img src="${asset3d('voice-memo')}" alt=""><span>음성간호메모<small>확인대기 ${memoPending()}건</small></span></button>
+        <button class="nav-tile wide" data-act="media"><img src="${asset3d('multimedia')}" alt=""><span>멀티미디어<small>사진 · 동영상 · 음성기록</small></span></button>
       </div>
       <p class="set-label">전체 메뉴</p>
       <div class="nav-list">${MENU_GROUPS.map(
@@ -266,9 +271,14 @@ register('navmenu', {
       state.hubTab = 'urgent';
       backTo('hub');
     },
-    room: () => openRoomSheet(),
     // 음성간호메모 메인 (환자별 확인대기 목록) — the AI 커맨드바 음성메모 now records right away
     memos: () => go('vmain'),
+    // 멀티미디어 (2026-12-09: AI 커맨드바 + 칩에서 이곳으로 이동): 환자 팔찌 스캔 → 그 환자의 멀티미디어 목록(mlist)
+    media: () =>
+      askPatient({
+        desc: '조회할 환자의 팔찌를\n스캔하세요.',
+        onPatient: (pid) => openMediaList(pid),
+      }),
     menu: (t) => startMenu(t.dataset.k),
     'sheet-room': () => openRoomSheet(),
   },
@@ -288,7 +298,7 @@ export function openRoomSheet() {
         t.classList.add('sel');
         setTimeout(() => {
           closeSheet();
-          if (document.querySelector('.scr-navmenu')) rerender();
+          if (document.querySelector('.scr-setting')) rerender();
           toast(`주사실을 '${state.room}'(으)로 설정했습니다.`);
         }, 160);
       },

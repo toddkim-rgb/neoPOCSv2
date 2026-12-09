@@ -2,7 +2,7 @@
 // logged-in (1st) nurse 이수진, second-check nurse 김수아. The six sample patients live in patients.js;
 // `PATIENT` below is the *selected* patient (state.selectPatient copies a profile into it) and starts as 김철수.
 
-export const NURSE = { name: '이수진', role: '책임간호사', label: '이수진 간호사', no: 'N20240182' };
+export const NURSE = { name: '이수진', role: '책임간호사', label: '이수진 간호사', no: 'N20240182', dept: '내분비내과' };
 export const NURSE2 = { name: '김수아', label: '김수아 간호사', no: 'N23240183' };
 export const NURSES = [NURSE.label, NURSE2.label];
 // '이수진 간호사' → '이수진(N20240182)' (2026-12-01 Figma 반영: 수행 완료 화면의 '담당자' 행).

@@ -152,7 +152,7 @@ try {
   const open = await page.$eval('.ai-chips', (e) => e.classList.contains('open'));
   if (!open) throw new Error('AI chips did not open');
   const hubChips = await page.$$eval('.hub-foot .ai-chip', (els) => els.map((e) => e.textContent).join(' / '));
-  if (hubChips !== '음성메모 / 사진 / 스캔 / 멀티미디어') throw new Error(`+ menu: ${hubChips}`);
+  if (hubChips !== '음성메모 / 사진 / 스캔') throw new Error(`+ menu: ${hubChips}`);
   await tap('[data-act="ai-photo"]', 'ai-photo');
   const photoOpts = await page.$$eval('.sheet .photo-opt .lbl', (els) => els.map((e) => e.firstChild.textContent.trim()).join(' / '));
   if (photoOpts !== '환자 / 장비 / 기타 / 갤러리에서 선택') throw new Error(`사진 sheet: ${photoOpts}`);
@@ -300,6 +300,18 @@ try {
   await page.type('#note', '안색이 좋지않음..');
   await tap('[data-act="send-note"]', 'voice-note-sent');
   await tap('[data-act="finish-record"]', 'voice-review');
+  // 2026-12-09 Figma common-voice-02: 환자카드 · '음성간호메모 + 유형' 카드 · 검토 체크(기본 켬) · 시각/작성자 · 하단 고정 저장
+  const vr = await page.evaluate(() => ({
+    card: !!document.querySelector('.voice-review .pcard'),
+    type: document.querySelector('.vr-type')?.textContent.trim(),
+    check: !!document.querySelector('.vr-check.on'),
+    meta: document.querySelector('.vr-meta')?.textContent,
+    foot: !!document.querySelector('.scr-voice .screen-foot [data-act="save"]'),
+  }));
+  if (!vr.card || vr.type !== '투약하기' || !vr.check || !vr.meta?.includes('N20240182') || !vr.foot) throw new Error(`음성간호메모 검토 화면: ${JSON.stringify(vr)}`);
+  await tap('.vr-check', 'voice-review-uncheck');
+  if (await page.$('.vr-check.on')) throw new Error('검토 체크가 꺼져야 함');
+  await tap('.vr-check', 'voice-review-recheck');
   await tap('[data-act="toggle-script"]', 'voice-script-open');
   if (!(await page.$eval('.resum', (e) => e.disabled))) throw new Error('다시 요약하기 should wait for a script edit');
   await page.click('.vr-chat [data-line="1"]');
@@ -479,6 +491,7 @@ try {
   if (!(await page.$('.wcard.bag.due [data-act="trf-check"]'))) throw new Error('the bag card should ask for the check');
   await tap('.dlg [data-sheet-act="ok"]', 'trf-check-15');
   await expect('trfcheck');
+  if (!(await page.$('.pcard.ok .pcard-ok'))) throw new Error('15분 체크: 환자카드 + 환자정보 초기화 버튼');
   await tap('[data-act="react"][data-i="1"]', 'trf-react-chill');
   const stopBtn = await page.$eval('.screen-foot .btn', (e) => e.textContent);
   if (stopBtn !== '이상반응 · 수혈 중단') throw new Error(`reaction button: ${stopBtn}`);
@@ -675,14 +688,21 @@ try {
   // v2.6: 긴급 카드는 업무마다 한 장 (투약 · 채혈 · 수혈 · V/S)
   if (hub.tasks !== '투약 / 투약 / V/S / V/S / 수혈') throw new Error(`긴급 card 업무명: ${hub.tasks}`);
 
-  // ---------- 햄버거메뉴 → 주사실 설정 ----------
+  // ---------- 사용자 설정 → 주사실 설정 (2026-12-09: 햄버거메뉴 타일에서 사용자 설정 상단 카드로 이동) ----------
   await tap('[data-act="hdr-menu"]', 'navmenu-2');
   await expect('navmenu');
-  await tap('[data-act="room"]', 'room-sheet');
+  if (await page.$('.nav-tile[data-act="room"]')) throw new Error('햄버거메뉴엔 주사실 설정이 없어야 함');
+  await tap('[data-act="open-setting"]', 'setting-from-navmenu');
+  await expect('setting');
+  await tap('.set-room', 'room-sheet');
   await tap('.sheet .opt[data-v="항암주사실"]', 'room-picked');
   await sleep(300);
-  const room = await page.$eval('.nav-tile small', (e) => e.textContent);
+  const room = await page.$eval('.set-room span', (e) => e.textContent);
   if (room !== '항암주사실') throw new Error(`주사실 not shown: ${room}`);
+  const setMeta = await page.$eval('.set-meta', (e) => e.textContent);
+  if (!setMeta.includes('직책 : 책임간호사') || !setMeta.includes('진료과 : 내분비내과')) throw new Error(`사용자 정보: ${setMeta}`);
+  await tap('[data-act="hdr-close"]', 'navmenu-from-setting');
+  await expect('navmenu');
   await tap('[data-act="hdr-close"]', 'hub-from-navmenu');
   await expect('hub');
 
@@ -1078,7 +1098,7 @@ try {
   // the 녹음 input's + is the same menu as the AI 커맨드바; leaving asks first
   await tap('.voice-foot [data-act="ai-more"]', 'free-memo-plus');
   const vchips = await page.$$eval('.voice-foot .ai-chips.open .ai-chip', (els) => els.map((e) => e.textContent).join(' / '));
-  if (vchips !== '음성메모 / 사진 / 스캔 / 멀티미디어') throw new Error(`녹음 + menu: ${vchips}`);
+  if (vchips !== '음성메모 / 사진 / 스캔') throw new Error(`녹음 + menu: ${vchips}`);
   await tap('.voice-foot [data-act="ai-photo"]', 'free-memo-leave-ask');
   await expectDialog('음성메모 녹음 중');
   await tap('.dlg [data-sheet-act="cancel"]', 'free-memo-stay');
@@ -1088,9 +1108,12 @@ try {
   await expect('voice');
   const shownBeforeScan = await shownPatient();
   if (shownBeforeScan) throw new Error(`patient should not be shown before 저장: ${shownBeforeScan}`);
+  if (await page.$('.voice-review .pcard')) throw new Error('음성메모 검토엔 환자카드가 없어야 함');
+  const freeType = await page.$eval('.vr-type', (e) => e.textContent.trim());
+  if (freeType !== '병동라운딩') throw new Error(`음성메모 유형: ${freeType}`);
   await tap('[data-act="toggle-script"]', 'free-memo-script');
   const speakersBefore = await page.$$eval('.vr-chat .chat-who', (els) => els.map((e) => e.textContent).join(' | '));
-  if (!speakersBefore.includes('환자 ')) throw new Error(`unscanned speaker expected: ${speakersBefore}`);
+  if (!/\d 환자( |$)/.test(speakersBefore)) throw new Error(`unscanned speaker expected: ${speakersBefore}`);
   await tap('[data-act="save"]', 'free-memo-save');
   await expectDialog('환자 팔찌 스캔');
   await scanWedge('D2001'); // a prescription is not a wristband
@@ -1285,6 +1308,23 @@ try {
   await tap('[data-act="hdr-back"]', 'photo-detail-back');
   await expect('hub');
 
+  // 햄버거메뉴 '음성간호메모' 아래 '멀티미디어' 타일 (2026-12-09: + 칩에서 이동) → 팔찌 스캔 → 그 환자의 멀티미디어 목록
+  await tap('[data-act="hdr-menu"]', 'navmenu-media');
+  await expect('navmenu');
+  const navTiles = await page.$$eval('.nav-tile', (els) => els.map((e) => e.dataset.act).join(' / '));
+  if (navTiles !== 'home / memos / media') throw new Error(`햄버거메뉴 타일: ${navTiles}`);
+  await tap('.nav-tile[data-act="media"]', 'nav-media');
+  await expectDialog('환자 팔찌 스캔');
+  await scanWedge('P20733345');
+  await expect('mlist');
+  const navMd = await page.$$eval('.ph-list .ph-row', (els) => els.length);
+  if (navMd !== 6) throw new Error(`햄버거 → 멀티미디어 목록 rows: ${navMd}`);
+  // 2026-12-09: 팔찌 스캔 후 환자정보가 보이는 모든 진행 화면에 환자카드 + '환자정보 초기화' 버튼 (업무 화면과 같은 팝업 → 환자허브)
+  await tap('.pcard.ok .pcard-ok', 'mlist-reset');
+  await expectDialog('환자정보 초기화');
+  await tap('.dlg [data-sheet-act="ok"]', 'mlist-reset-ok');
+  await expect('hub');
+
   // ---------- 서류(손글씨 간호기록 메모): 촬영 → 미리보기 → 디바이스 저장 / EMR 전송 (2026-11-30 요청) ----------
   // 기타 모드는 자동 감지가 없어(DETECTS.other=[]) 기본 대상(서류)을 그대로 촬영하면 바로 vother로 감 — 길게 눌러
   // 시연 대상을 '서류'로 고르고 촬영한다.
@@ -1361,6 +1401,7 @@ try {
   await tap('.dlg [data-sheet-act="scan"]', 'wound-wristband');
   await expect('vwound'); // the 이전 사진 비교 appears now the patient is known: 저장 again to confirm
   await expectTitle('김철수(21212457)');
+  if (!(await page.$('.pcard.ok .pcard-ok'))) throw new Error('환부 기록: 환자카드 + 환자정보 초기화 버튼');
   const trend = await page.$eval('.ph-prev', (e) => e.textContent);
   if (!trend.includes('크기 감소') || !trend.includes('09/15')) throw new Error(`previous photo comparison: ${trend}`);
   await tap('[data-act="wound-save"]', 'wound-save');

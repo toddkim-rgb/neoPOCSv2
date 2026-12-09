@@ -237,7 +237,7 @@ function bloodTask() {
     // a chosen patient: 환자정보 비활성 and the 채혈관 dim until the wristband is scanned
     return `${header({ title: KINDS.bld.title, left: 'back', right: 'menu' })}${resetBar()}
       <div class="screen-body scroll task-w task-lock">
-        <div class="task-top">${aiButton()}${lockHint('이어서 채혈관 바코드를 스캔합니다.')}${patientCard({ prn, locked: true })}</div>
+        <div class="task-top">${aiButton()}${patientCard({ prn, locked: true })}</div>
         ${bldList(false)}
         ${scanPatientButton()}
       </div>`;
@@ -340,8 +340,6 @@ export function startWork(kind, pid) {
 }
 
 /** 팔찌 스캔 전 안내 (투약과 같은 문구) and the button that scans the chosen patient's wristband. */
-const lockHint = (next) =>
-  `<p class="tube-hint lock-hint">${icon.error}<span>환자 팔찌를 스캔하면 환자정보가 활성화됩니다. ${next}</span></p>`;
 const scanPatientButton = () => `<div class="sticky-foot">${button('환자 팔찌 스캔', 'scan-patient', { long: 'scan-sim-patient' })}</div>`;
 
 /* ---------------- 채혈하기 · 수혈하기 task (no 플랜 / 실시간: removed on request) ---------------- */
@@ -431,7 +429,7 @@ register('wtask', {
     if (!patient && !drug) {
       return `${hdr}${resetBar()}
         <div class="screen-body scroll task-w task-lock">
-          <div class="task-top">${aiButton()}${lockHint('이어서 혈액백의 혈액번호와 혈액제제 바코드를 스캔합니다.')}${patientCard({ prn, locked: true })}</div>
+          <div class="task-top">${aiButton()}${patientCard({ prn, locked: true })}</div>
           ${trfList(false)}
           ${scanPatientButton()}
         </div>`;
@@ -740,7 +738,7 @@ register('vital', {
     return `
       ${header({ title: KINDS.vital.title, left: 'back', right: 'menu' })}
       <div class="screen-body scroll task-w vital-body${locked ? ' task-lock' : ''}">
-        <div class="task-top">${locked ? aiButton() : aiBarButton({ photoAct: 'vphoto', photoLabel: '환자모니터' })}${locked ? lockHint('이어서 활력징후를 입력합니다.') : ''}${patientCard({ prn: state.orders.some((o) => o.prn), locked, confirmed: !locked })}</div>
+        <div class="task-top">${locked ? aiButton() : aiBarButton({ photoAct: 'vphoto', photoLabel: '환자모니터' })}${patientCard({ prn: state.orders.some((o) => o.prn), locked, confirmed: !locked })}</div>
         <section class="vcard">
           <div class="vcard-head">
             <span class="l"><span class="vcard-title">활력징후</span>${voiceButton()}${photoButton()}</span>

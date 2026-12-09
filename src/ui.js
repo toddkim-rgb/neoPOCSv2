@@ -128,6 +128,7 @@ export const patientLine = () => `
 
 // 환자허브에서 고른 환자의 업무 (투약 · 채혈 · 수혈 · 활력징후, 2026-11-23): locked = 팔찌 스캔 전, 환자정보 비활성
 // (흐리게 · '환자 미확인') → confirmed = 팔찌 스캔 후, 환자정보 활성 (✓ 환자 확인)
+// 2026-12-09 요청: 팔찌 스캔 전(locked) 안내는 카드 위 별도 문구 대신 카드 안 노란 주의 박스('환자 바코드를 스캔해주세요.').
 // 2026-12-07 Figma neo-vital-task-01 반영: 이름+배지 한 줄 · 병상정보/상세정보 한 줄 · 주진단명 한 줄의 간결한 캡슐형으로 재구성
 // (기존 4행 k/v 카드 대신 모든 업무 화면 공통 적용).
 export const patientCard = ({ prn = false, scanWarn = false, act = 'patient-detail', confirmed = false, locked = false } = {}) => `
@@ -135,7 +136,6 @@ export const patientCard = ({ prn = false, scanWarn = false, act = 'patient-deta
     <div class="pcard-name">
       ${patientName()}
       ${confirmed ? `<button class="pcard-ok" data-act="reset-scan" aria-label="환자정보 초기화">${icon.refresh}</button>` : ''}
-      ${locked ? '<span class="pcard-lock">환자 미확인</span>' : ''}
       <span class="mini">
         ${PATIENT.infections.length ? `<span class="mini-badge infection">${icon.infection}</span>` : ''}
         ${PATIENT.allergies.length ? `<span class="mini-badge allergy">${icon.allergy}</span>` : ''}
@@ -146,6 +146,7 @@ export const patientCard = ({ prn = false, scanWarn = false, act = 'patient-deta
     </div>
     <div class="pcard-row"><span>${PATIENT.bed}</span><i></i><span>${esc(PATIENT.detail)}</span></div>
     <div class="pcard-row dx">주진단 : ${esc(PATIENT.dx)}</div>
+    ${locked ? `<div class="pcard-lock"><img src="${asset3d('warning-yellow')}" alt=""><span>환자 바코드를 스캔해주세요.</span></div>` : ''}
     ${
       scanWarn
         ? `<div class="scan-warn"><img src="${asset3d('warning-yellow')}" alt=""><span><b class="otext">환자 스캔</b><span>환자 스캔 작업이 이행되지않았습니다.</span></span></div>`

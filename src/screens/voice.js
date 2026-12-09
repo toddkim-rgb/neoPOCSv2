@@ -4,8 +4,8 @@
 // 음성메모 from the AI 커맨드바 (+) starts without a patient (`free`): record → review → 저장 시 환자 팔찌 스캔 → done.
 // The 녹음 input's + opens the same menu as the AI 커맨드바 (음성메모 · 사진 촬영 · 스캔 · 사진첨부); leaving drops the recording.
 import { register, go, replace, pop, rerender } from '../router.js';
-import { header, button, statusBlock, esc, toast, openDialog, closeSheet, patientLine } from '../ui.js';
-import { icon, sparkles } from '../icons.js';
+import { header, button, statusBlock, esc, toast, openDialog, closeSheet, patientLine, patientCard } from '../ui.js';
+import { icon } from '../icons.js';
 import { patientTitle, PATIENT, NURSE, DEMO_DATE } from '../data.js';
 
 // what the simulated recording plays back and the AI summarises: the selected patient's conversation, or for a
@@ -51,6 +51,18 @@ export function scriptBubbles(lines, { editable = false } = {}) {
     .join('');
 }
 
+/** 검토 화면의 시간별 대화 스크립트 (2026-12-09 Figma): '날짜 시각 화자' 한 줄 + 고칠 수 있는 평문 (말풍선 없음).
+ * 환자는 '이름(등록번호)' — 음성메모(환자 미확인)는 '환자' 그대로. */
+function reviewLines(lines) {
+  const day = DEMO_DATE.replace(/-/g, '.');
+  return lines
+    .map((l, i) => {
+      const who = !l.nurse && l.who === PATIENT.name ? `${PATIENT.name}(${PATIENT.id})` : l.who;
+      return `<div class="vr-line"><p class="chat-who"><span>${day} ${l.time}</span> ${esc(who)}</p><p class="vr-text" contenteditable="true" spellcheck="false" data-line="${i}">${esc(l.text)}</p></div>`;
+    })
+    .join('');
+}
+
 /** Review copy of the AI result: what the nurse edits before saving.
  * A 음성메모 (`free`) reaches review before its patient is known (the wristband is scanned on 저장),
  * so the speaker stays "환자" here and is only resolved to a name once that scan happens (see `save`). */
@@ -60,9 +72,16 @@ function review(free) {
     v.sum = aiSummary(free).map((x) => ({ ...x }));
     v.script = talk(free).map((x) => ({ ...x, who: !free && x.who === UNKNOWN ? PATIENT.name : x.who }));
     v.scriptEdited = false;
+    v.reviewed = true; // 'AI가 요약한 콘텐츠를 검토했습니다.' — 검토 화면에서 기본 체크, 끄면 확인대기로 저장
   }
   return v;
 }
+
+/** '2026.09.17 17:30' — 저장 시각 (DEMO_DATE + 지금 시각). */
+const memoAt = () => {
+  const d = new Date();
+  return `${DEMO_DATE.replace(/-/g, '.')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 const MEMO_TYPE = {
   task: ['perform', '투약하기', '#44a0d6'],
@@ -96,42 +115,49 @@ register('voice', {
         }`;
     }
     if (step === 'review') {
+      // 2026-12-09 Figma common-voice-02 반영: 환자카드(업무 화면과 같은 pcard) · '음성간호메모 + 유형' 머리의 카드 안에
+      // 요약 · 스크립트 드롭다운 · 검토 체크 · 시각/작성자, 저장 버튼은 화면 하단 고정 (음성메모는 환자카드 없음)
       const open = state.scriptOpen.review;
       const v = review(free);
+      const [, type, color] = MEMO_TYPE[state.voice.origin] || MEMO_TYPE.task;
       const sum = v.sum
         .map(
           (x, i) =>
-            `<p class="ai-sum-t" contenteditable="true" spellcheck="false" data-sum="${i}" data-f="title">${esc(x.title)}</p><p class="ai-sum-d" contenteditable="true" spellcheck="false" data-sum="${i}" data-f="desc">${esc(x.desc)}</p>`,
+            `<div class="vr-item"><p class="mi-t" contenteditable="true" spellcheck="false" data-sum="${i}" data-f="title">${esc(x.title)}</p><p class="mi-d" contenteditable="true" spellcheck="false" data-sum="${i}" data-f="desc">${esc(x.desc)}</p></div>`,
         )
         .join('');
       return `
         ${header({ title: '음성간호메모', right: 'close' })}
         <div class="screen-body scroll voice-review">
-          ${free ? '' : patientLine()}
+          ${free ? '' : patientCard({ act: null, confirmed: true })}
           <h2 class="vr-title gtext">음성간호메모</h2>
           <p class="vr-desc">대화 요약 내용을 확인하고 수정합니다.<br>음성간호메모는 환자 상세에서 확인 가능합니다.</p>
-          <div class="ai-card vr-card">
-            <div class="ai-card-head"><span class="ai-label"><span class="ai-spark">${sparkles('vr-spark', '#B07CFF', '#5B2BC7')}</span>AI 음성간호메모 요약</span><span class="ai-who">${NURSE.label}</span></div>
-            <div class="ai-sum vr-sum${v.sumActive ? ' active' : ''}">${sum}</div>
-            <div class="vr-script${open ? ' open' : ''}">
-              <button class="script-toggle" data-act="toggle-script" aria-expanded="${open}"><span>시간별 대화 스크립트 (${v.script.length}턴)</span><span class="chev">${open ? icon.arrowUp : icon.arrowDown}</span></button>
-              ${
-                open
-                  ? `<div class="chat vr-chat">${scriptBubbles(v.script, { editable: true })}</div>
-                     <button class="resum" data-act="resummarize"${v.scriptEdited ? '' : ' disabled'}>대화내용 다시 요약하기 ${icon.refresh}</button>`
-                  : ''
-              }
+          <div class="vr-card">
+            <div class="vr-head"><span class="t">음성간호메모</span><span class="vr-type"><i class="gdot" style="background:${color}"></i>${type}</span></div>
+            <div class="vr-body">
+              <div class="vr-sum${v.sumActive ? ' active' : ''}">${sum}</div>
+              <div class="memo-script vr-script${open ? ' open' : ''}">
+                <button class="memo-toggle" data-act="toggle-script" aria-expanded="${open}"><span>시간별 대화 스크립트 (${v.script.length}턴)</span><span class="chev">${open ? icon.arrowUp : icon.arrowDown}</span></button>
+                ${
+                  open
+                    ? `<div class="vr-chat">${reviewLines(v.script)}</div>
+                       <button class="resum" data-act="resummarize"${v.scriptEdited ? '' : ' disabled'}>대화내용 다시 요약하기 ${icon.refresh}</button>`
+                    : ''
+                }
+              </div>
+              <button class="vr-check${v.reviewed ? ' on' : ''}" data-act="toggle-reviewed" role="checkbox" aria-checked="${v.reviewed}"><span class="cb">${icon.check}</span><span>AI가 요약한 콘텐츠를 검토했습니다.</span></button>
+              <div class="vr-meta"><span>${memoAt()}</span><span>${NURSE.name} (${NURSE.no})</span></div>
             </div>
           </div>
-          <div class="sticky-foot">${button('저장', 'save')}</div>
-        </div>`;
+        </div>
+        <div class="screen-foot">${button('저장', 'save')}</div>`;
     }
     const lines = talk(free).slice(0, shown ?? talk(free).length);
     const notes = state.voice.notes;
     return `
       ${header({ title: free ? '음성메모' : '음성간호메모', right: 'close' })}
       <div class="screen-body scroll voice-rec">
-        ${free ? '' : patientLine()}
+        ${free ? '' : patientCard({ act: null, confirmed: true })}
         <div class="transcript">
           ${lines.map((l) => `<div class="tl"><p class="tl-who">${esc(l.who)} ${l.time}</p><p class="tl-text">${esc(l.text)}</p></div>`).join('')}
           ${notes.map((n) => `<div class="tl note"><p class="tl-who">${esc(NURSE.label)} · 수기 기록</p><p class="tl-text">${esc(n)}</p></div>`).join('')}
@@ -142,7 +168,7 @@ register('voice', {
         ${wave()}
         <form class="vinput${state.voice.draft ? ' typing' : ''}" data-form="note" onsubmit="return false">
           <button type="button" class="vplus${state.aiMore ? ' on' : ''}" data-act="ai-more" aria-label="AI 메뉴">${icon.add}</button>
-          <input id="note" type="text" placeholder="간호기록 작성하기" value="${esc(state.voice.draft)}" enterkeyhint="send" autocomplete="off">
+          <input id="note" type="text" placeholder="간호메모 추가하기" value="${esc(state.voice.draft)}" enterkeyhint="send" autocomplete="off">
           <button type="button" class="vsend" data-act="${state.voice.draft ? 'send-note' : 'finish-record'}" aria-label="${state.voice.draft ? '전송' : '녹음 완료'}">${state.voice.draft ? icon.send : icon.check}</button>
         </form>
       </div>`;
@@ -239,6 +265,12 @@ register('voice', {
       state.scriptOpen.review = !state.scriptOpen.review;
       rerender();
     },
+    'toggle-reviewed': (t, { free }) => {
+      const v = review(free);
+      v.reviewed = !v.reviewed;
+      t.classList.toggle('on', v.reviewed);
+      t.setAttribute('aria-checked', v.reviewed);
+    },
     save: (t, { free }) => {
       const v = review(free);
       if (free) {
@@ -295,10 +327,8 @@ function leaveRecording(next) {
 /** The nurse has just reviewed it, so it is saved as 확인완료 (`fresh`: also listed first on 환자상세). */
 function commitSave(v, free) {
   const [kind, type, color] = MEMO_TYPE[state.voice.origin] || MEMO_TYPE.task;
-  const d = new Date();
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   state.memos.unshift({
-    id: `m${Date.now()}`, kind, type, color, at: `${DEMO_DATE.replace(/-/g, '.')} ${hm}`, reviewed: true, fresh: true,
+    id: `m${Date.now()}`, kind, type, color, at: memoAt(), reviewed: v.reviewed !== false, fresh: true,
     items: v.sum.map((x) => ({ ...x })), script: v.script.map((x) => ({ ...x })),
   });
   replace('voice', { step: 'done', ...(free ? { free: 1 } : {}) }, 'fade');

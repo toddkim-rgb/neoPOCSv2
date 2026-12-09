@@ -5,7 +5,7 @@
 // 15분 뒤 알람 (어느 화면이든 팝업; 시연은 15초 뒤, 시각은 실제 15분 기준으로 표시) → 체크하기 → 활력징후 + 이상반응 →
 // 이상 없음 = 기록 후 원래 화면 / 이상반응 = 수혈 중단 기록. '나중에'는 긴급 처리 업무 카드와 혈액팩 카드에 남습니다.
 import { register, go, pop, replace, rerender, currentScreen } from '../router.js';
-import { header, button, badge, esc, toast, closeSheet, openDialog, asset3d, statusBlock, doneCards, patientLine, sheetOpen } from '../ui.js';
+import { header, button, badge, esc, toast, closeSheet, openDialog, asset3d, statusBlock, doneCards, patientCard, sheetOpen } from '../ui.js';
 import { icon } from '../icons.js';
 import { NURSE, DEMO_DATE, bloodType, doneAt, doneWho } from '../data.js';
 import { patientById } from '../patients.js';
@@ -180,7 +180,7 @@ register('trfcheck', {
     return `
       ${header({ title: '수혈하기', right: 'close' })}
       <div class="screen-body scroll trf-check">
-        ${patientLine()}
+        ${patientCard({ act: null, confirmed: true })}
         <div class="ham-hero">
           <img src="${asset3d('vital')}" alt="">
           <h2 class="status-title gtext">15분 중간 체크</h2>
