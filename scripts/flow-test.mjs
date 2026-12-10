@@ -1028,6 +1028,14 @@ try {
   await expect('task');
   await tap('[data-act="scan-patient"]', 'mge-med-wristband');
   await tap('[data-act="scan-drug"]', 'mge-drug');
+  // 약물 투약하기 '실시간' 모드 (2026-12-10 요청): 이번 회차 예정 시간 줄(⏰ 17:00 · Y · 담당자)은 숨기고 지난 기록 줄은 유지
+  const nowRows = () => page.$$eval('.scr-task .trow.now', (els) => els.length);
+  const planNow = await nowRows();
+  await tap('[data-act="mode"][data-mode="live"]', 'mge-live');
+  if ((await nowRows()) !== 0) throw new Error('실시간 모드: 예정 시간 줄이 보이면 안 됨');
+  if (!(await page.$('.scr-task .trow:not(.now)'))) throw new Error('실시간 모드: 지난 투약 기록 줄은 남아야 함');
+  await tap('[data-act="mode"][data-mode="plan"]', 'mge-plan');
+  if (!planNow || (await nowRows()) !== planNow) throw new Error(`플랜 모드: 예정 시간 줄 ${planNow} → ${await nowRows()}`);
   if ((await footBtns()) !== '투약 바코드 스캔|투약수행') throw new Error(`문가은 투약 buttons: ${await footBtns()}`);
   await tap('[data-act="administer"]', 'mge-med-done');
   await expect('done');

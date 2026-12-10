@@ -180,28 +180,32 @@ function nowRow(o, interactive) {
   return `<div class="trow now"><span class="l">${timePill}${statusTag(o.now.st, { off, act: tagAct, id: o.id })}</span><span class="who">${esc(o.now.who)}</span></div>`;
 }
 
-// 이번 투약에서 제외된 약: the dose row shows the reason code and 되돌리기
-const exclRow = (o, interactive) =>
-  `<div class="trow excl-row"><span class="l"><span class="alarm-pill off">${icon.alarmFill}<span>${o.now.time} </span></span>${statusTag(o.excl.code)}<span class="excl-why">${esc(o.excl.label)}</span></span>${
+// 이번 투약에서 제외된 약: the dose row shows the reason code and 되돌리기 ('실시간' 모드는 시간 없이)
+const exclRow = (o, interactive, live) =>
+  `<div class="trow excl-row"><span class="l">${live ? '' : `<span class="alarm-pill off">${icon.alarmFill}<span>${o.now.time} </span></span>`}${statusTag(o.excl.code)}<span class="excl-why">${esc(o.excl.label)}</span></span>${
     interactive ? `<button class="excl-undo" data-act="excl-undo" data-id="${o.id}">되돌리기</button>` : ''
   }</div>`;
 
 /** A dose of this round that can be taken out of it: swipe left (or long-press) → 삭제 · 취소 (swipe.js). */
 export const canExclude = (o) => !!o.now && !o.prn && !o.excl;
 
-export function medCard(o, { interactive = false, future = false } = {}) {
+/**
+ * `live` = '약물 투약하기'의 '실시간' 모드 (2026-12-10 요청): 지금 바로 투약하므로 이번 회차의 예정 시간 줄
+ * (⏰ 17:00 · Y · 담당자)을 보여 주지 않는다. 지난 투약 기록 줄은 그대로.
+ */
+export function medCard(o, { interactive = false, future = false, live = false } = {}) {
   const tags = o.tags.map((t) => badge(t.t, t.kind || '')).join('');
   const warn = o.ham ? `<img class="warn" src="${asset3d('warning-red')}" alt="고위험">` : '';
   const count = o.count ? `${o.count[0]}/${o.count[1]}회` : 'PRN';
   let rows = o.hist.map(timeRow).join('');
-  if (o.now && o.excl) rows += exclRow(o, interactive);
-  else if (o.now) rows += nowRow(o, interactive);
+  if (o.now && o.excl) rows += exclRow(o, interactive, live);
+  else if (o.now && !live) rows += nowRow(o, interactive);
   else if (future) rows += `<div class="trow future"><span class="l"><span class="dot"></span><span class="t">17:00 </span>${statusTag('Y', { off: true })}</span><span class="who"></span></div>`;
   const card = `
     <div class="med-card${o.ham ? ' alert' : ''}${o.excl ? ' excluded' : ''}">
       <div class="med-top"><span class="l">${badge(o.type)}${tags}${warn}</span>${badge(count)}</div>
       <div><p class="med-name">${esc(o.name)}</p><p class="med-date">${esc(o.date)}</p></div>
-      <div class="med-rows">${rows}</div>
+      ${rows ? `<div class="med-rows">${rows}</div>` : ''}
     </div>`;
   if (!interactive) return card;
   // the 투약 list (both scans done): every card sits in a swipe row, only this round's doses can be swiped
@@ -224,13 +228,14 @@ export function medGroups(orders) {
 }
 
 export function medList({ interactive = false, title = '약물 투약하기', chips = true, orders = state.orders, hint = '', showReset = false } = {}) {
+  const live = chips && state.planMode === 'live'; // '실시간': 예정 시간 줄 숨김
   const groupsOf = (list) =>
     medGroups(list)
       .map(
         (g) => `
       <div class="med">
         <span class="med-bar" style="background: var(--bar-${g.bar})"></span>
-        <div class="med-cards">${g.items.map((o) => medCard(o, { interactive })).join('')}</div>
+        <div class="med-cards">${g.items.map((o) => medCard(o, { interactive, live })).join('')}</div>
       </div>`,
       )
       .join('');
