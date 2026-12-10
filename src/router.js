@@ -58,6 +58,16 @@ export function backTo(name, params) {
   show(top.name, top.params, 'enter-back');
 }
 
+/** Is a screen named `name` open underneath (or as) the current one? */
+export const inStack = (name) => stack.some((s) => s.name === name);
+
+/** Back to `name` when it is in the stack; otherwise back to `base` with `name` opened on top of it. */
+export function backToOr(name, base) {
+  if (inStack(name)) return backTo(name);
+  backTo(base);
+  go(name);
+}
+
 export function pop() {
   if (stack.length <= 1) return false;
   stack.pop();

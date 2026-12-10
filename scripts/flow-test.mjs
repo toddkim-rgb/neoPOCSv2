@@ -1128,27 +1128,80 @@ try {
   await tap('[data-act="hdr-menu"]', 'navmenu-home-2');
   await tap('[data-act="home"]', 'hub-plus-2');
 
-  // 스캔: 팔찌 → 업무 선택 → 투약 (팔찌 확인된 채로) · 처방 → 투약 (처방 우선)
+  // 숏컷/스캔 (2026-12-10 순서도): 앱은 업무를 모름 — 처음 찍은 바코드가 다음 업무를 정한다.
+  // A. 팔찌 → 오더 정보 확인 → 다음 라벨 (약봉투 · 채혈관 · 혈액팩) → 그 업무 (팔찌 · 라벨 둘 다 확인) → 완료 → 스캔 화면
+  const qSections = () => page.$$eval('.qorder .medlist-title', (els) => els.map((e) => e.textContent).join(','));
+  const tubesNow = () => page.$$eval('.wcard.tube', (els) => els.map((e) => (e.classList.contains('ok') ? 'ok' : 'wait')).join(','));
+  const backToScan = async (label) => {
+    await tap('[data-act="hdr-back"]', label);
+    await tap('.dlg [data-sheet-act="ok"]', `${label}-ok`);
+    await expect('qscan');
+  };
   await plus('ai-scan', 'qscan');
   await expect('qscan');
   await expectTitle('스캔');
-  await scanWedge('P21033456');
-  const qRows = await sheetRows();
-  console.log('스캔 → 문가은:', qRows);
-  if (qRows.includes('care3')) throw new Error(`v2.6: 스캔 업무 선택에 통합 메뉴가 남아 있음: ${qRows}`);
-  await tap('.sheet .task-opt[data-k="med"]', 'qscan-med');
+  await scanWedge('P20655321');
+  await expect('qorder');
+  await expectTitle('서동건(20655321)');
+  if (await page.$('.sheet .task-opt')) throw new Error('스캔 → 팔찌: 업무 선택 시트 대신 오더 정보 화면이어야 함');
+  if (!(await page.$('.qorder .pcard.ok'))) throw new Error('오더 정보: 환자 확인됨이어야 함');
+  if ((await qSections()) !== '약물 투약하기,채혈하기') throw new Error(`서동건 오더 정보: ${await qSections()}`);
+  const qLinks = await page.$$eval('.qorder-links .btn', (els) => els.map((e) => e.textContent).join('|'));
+  if (qLinks !== '활력징후|환자상세') throw new Error(`오더 정보 보조 버튼: ${qLinks}`);
+  await scanWedge('D6001'); // 정민호's 약봉투
+  await expectDialog('환자/처방 불일치');
+  await tap('.dlg [data-sheet-act="ok"]', 'qorder-mismatch-ok');
+  await scanWedge('B4001'); // 서동건's 채혈관 → 채혈하기, 팔찌 · 채혈관 확인된 채로
+  await expect('wtask');
+  await expectTitle('서동건(20655321)');
+  if (!(await page.$('.pcard.ok')) || (await page.$('.scan-warn'))) throw new Error('오더 정보 → 채혈관: the wristband should already count');
+  if ((await tubesNow()) !== 'ok,wait') throw new Error(`서동건 채혈관: ${await tubesNow()}`);
+  await scanWedge('B4002');
+  await tap('[data-act="blood-confirm"]', 'qscan-bld-confirm');
+  await expect('wdone');
+  await tap('[data-act="ok"]', 'qscan-bld-ok');
+  await expect('qscan'); // 숏컷/스캔으로 시작한 업무: 완료 후 늘 스캔 화면
+  // 채혈을 마쳤으니 오더 정보엔 투약만; 활력징후 버튼 → 측정 화면 (팔찌 확인됨)
+  await scanWedge('P20655321');
+  await expect('qorder');
+  if ((await qSections()) !== '약물 투약하기') throw new Error(`서동건 after 채혈: ${await qSections()}`);
+  await tap('[data-act="q-vital"]', 'qorder-vital');
+  await expect('vital');
+  if (!(await page.$('.pcard.ok'))) throw new Error('오더 정보 → 활력징후: 환자 확인됨이어야 함');
+  await backToScan('qorder-vital-back');
+  // 스캔하기 버튼 = 다음 라벨 (투약 약봉투) → 투약 목록이 바로 활성화
+  await scanWedge('P20655321');
+  await tap('[data-act="scan"]', 'qorder-scan-med');
   await expect('task');
-  await expectTitle('문가은(21033456)');
-  // 스캔 화면에서 이미 읽은 팔찌이므로 투약 목록이 잠금 없이 바로 열리고 투약 바코드를 기다림
-  if (await page.$('.pcard.locked') || (await page.$('.scan-warn'))) throw new Error('스캔: the wristband should already count');
-  if (!(await page.$('.tube-hint'))) throw new Error('스캔 → 투약: the wristband should ask for the 투약 바코드');
-  await leaveToHub('qscan-leave');
-  await plus('ai-scan', 'qscan-2');
+  if ((await footBtns()) !== '투약 바코드 스캔|투약수행') throw new Error(`오더 정보 → 약봉투: ${await footBtns()}`);
+  await backToScan('qorder-med-back');
+  // B. 라벨 먼저 → 그 업무 화면 (팔찌 스캔 요청) → 팔찌
   await scanWedge('D6001');
   await expect('task');
   await expectTitle('정민호(20812233)');
-  if (!(await page.$('.scan-warn'))) throw new Error('스캔 → 처방: wristband warning expected');
-  await leaveToHub('qscan-leave-2');
+  if (!(await page.$('.scan-warn'))) throw new Error('스캔 → 약봉투 먼저: wristband warning expected');
+  await scanWedge('P20812233');
+  if ((await page.$('.scan-warn')) || !(await page.$('.pcard.ok'))) throw new Error('약봉투 먼저 → 팔찌: patient should be confirmed');
+  await backToScan('qscan-med-back');
+  // 채혈관 먼저 (숏컷/스캔에서만 허용): 그 채혈관은 확인, 다른 환자 팔찌는 불일치
+  await scanWedge('B6001');
+  await expect('wtask');
+  await expectTitle('정민호(20812233)');
+  if (!(await page.$('.scan-warn')) || (await tubesNow()) !== 'ok') throw new Error(`스캔 → 채혈관 먼저: ${await tubesNow()}`);
+  await scanWedge('P20733345');
+  await expectDialog('환자/채혈관 불일치');
+  await tap('.dlg [data-sheet-act="ok"]', 'qscan-tube-mismatch-ok');
+  await scanWedge('P20812233');
+  if ((await page.$('.scan-warn')) || (await footBtns()) !== '채혈관 스캔|채혈 확인') throw new Error(`채혈관 먼저 → 팔찌: ${await footBtns()}`);
+  await backToScan('qscan-tube-back');
+  // PDA 스캔 버튼: 스캔 처리가 없는 화면 (환자허브)에서도 숏컷/스캔이 시작됨
+  await tap('[data-act="hdr-back"]', 'qscan-leave');
+  await expect('hub');
+  await scanWedge('P20655321');
+  await expect('qorder');
+  await backToScan('pda-qorder-back');
+  await tap('[data-act="hdr-back"]', 'qscan-leave-2');
+  await expect('hub');
 
   // 사진 촬영: 촬영 → AI 분석 → 측정값 확인 (환자 미확인) → hdr-close (환자 팔찌 스캔은 '확인' 클릭 시로 미룸, 2026-11-24)
   await photoPick('device', 'camera');
@@ -1482,6 +1535,13 @@ try {
   if ((await fbNow()) !== 'vibrate:scan') throw new Error(`a scan at night should vibrate: ${await fbNow()}`);
   const vib = await page.evaluate(() => JSON.stringify(window.__vib));
   if (!vib.includes('[35]')) throw new Error(`the scan vibration pattern: ${vib}`);
+  // 환자허브의 PDA 스캔 = 숏컷/스캔 (2026-12-10): 팔찌 → 오더 정보 확인 → 뒤로 (초기화) → 스캔 → 환자허브
+  await expect('qorder');
+  await tap('[data-act="hdr-back"]', 'night-qorder-back');
+  await tap('.dlg [data-sheet-act="ok"]', 'night-qorder-back-ok');
+  await expect('qscan');
+  await tap('[data-act="hdr-back"]', 'night-qscan-back');
+  await expect('hub');
   await tap('[data-act="open-setting"]', 'night-setting-2');
   await tap('[data-act="night-toggle"]', 'night-off');
   if (await isNightNow()) throw new Error('야간모드 off');

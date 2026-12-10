@@ -9,14 +9,14 @@
 // two barcodes and its own check. A bag scanned before the wristband still shows the list with the '환자 스캔' warning.
 // 활력징후 needs only the patient scan; its task edits SBP·DBP·PR·RR·BT·SpO2 (직접 · 음성 · 모니터 사진 입력, 빈 칸이
 // 있어도 저장) and saves them to the 임상관찰기록.
-// 업무 완료 → 확인 (2026-11-23): 환자허브에서 환자를 골라 시작한 업무는 환자허브로, 업무 메뉴 · 퀵메뉴 · 스캔으로 시작한
-// 업무는 그 업무의 바코드 스캔 화면으로 돌아갑니다 (state.origin).
+// 업무 완료 → 확인 (2026-11-23): 환자허브에서 환자를 골라 시작한 업무는 환자허브로, 업무 메뉴 · 퀵메뉴로 시작한 업무는
+// 그 업무의 바코드 스캔 화면으로, 숏컷/스캔으로 시작한 업무는 스캔 화면으로 (2026-12-10) 돌아갑니다 (state.origin).
 // 환자허브 (긴급 카드 · MY환자 업무 선택 · AI 커맨드바에 환자 이름) opens the chosen patient's work at once, like 투약
 // (2026-11-23): 환자정보 비활성 + 업무 내용 흐리게 → 환자 팔찌 스캔 → 환자정보 활성 (✓ 환자 확인) → 업무 수행.
 // Without a chosen patient (메뉴 · 퀵메뉴 · AI 커맨드바 '채혈') the 바코드 스캔 screen comes first, as before.
 // Every flow works for the six sample patients: a wristband selects that patient, 채혈관/혈액 barcodes belong to one
 // patient (another patient's label is 불일치), and a patient without that order gets '수행할 오더 없음'.
-import { register, go, replace, backTo, rerender } from '../router.js';
+import { register, go, replace, backTo, backToOr, rerender, currentScreen } from '../router.js';
 import {
   header, button, aiButton, aiBarButton, AI_BAR_ACTIONS, statusBlock, doneCards, patientCard, badge, esc, toast, closeSheet, openDialog, asset3d, resetBar,
 } from '../ui.js';
@@ -24,7 +24,7 @@ import { icon } from '../icons.js';
 import { PATIENT, NURSE, DEMO_DATE, VITAL_STEP, bloodType, doneAt, doneWho } from '../data.js';
 import { PATIENTS, DEFAULT_PID, patientByCode } from '../patients.js';
 import { state, resetWork, selectPatient, completeTask, taskStatus, trfUnits, unitStatus, trfNext, trfLeft, recordVitals } from '../state.js';
-import { openMedDialog, confirmReset, startCheck, openNoOrders, openScanSim, patientSims, FAIL_SIM } from './med.js';
+import { openMedDialog, confirmReset, startCheck, openNoOrders, openScanSim, patientSims, FAIL_SIM, QUICK_SCREENS } from './med.js';
 import { flagOf, startCamera, openPhotoSheet } from './vitals.js';
 import { startBag, openCheck } from './transfuse.js';
 import { voiceButton, openVoiceInput, flashVoiced } from '../vvoice.js';
@@ -58,6 +58,7 @@ export function handleWorkScan(kind, code) {
     state.work.vital.values = null;
     // 측정 시간 = 지금 (분 단위까지 바꿀 수 있음); screenshots keep the design's 17:00
     if (!document.documentElement.classList.contains('shot')) state.work.vital.time = nowHHMM();
+    if (QUICK_SCREENS.includes(currentScreen()?.name)) return go('vital', {});
     return replace('vital', {}, 'fade');
   }
   if (p) return workPatient(kind, p.id);
@@ -153,6 +154,8 @@ function nextBagCode() {
 
 function showWork(kind) {
   if (document.querySelector('.scr-wtask')) return rerender();
+  // 숏컷/스캔 · 오더 정보 확인 화면은 뒤에 남겨 둔다(뒤로가기 · 완료 후 복귀); 업무의 바코드 스캔 화면은 목록으로 바뀜
+  if (QUICK_SCREENS.includes(currentScreen()?.name)) return go('wtask', { kind });
   replace('wtask', { kind }, 'fade');
 }
 
@@ -161,35 +164,62 @@ const bloodDone = () => state.work.bld.tubes.length;
 const bloodLeft = () => state.work.bld.orders.filter((o) => !state.work.bld.tubes.includes(o.id));
 
 function handleBloodScan(c, p) {
+  const w = state.work.bld;
   if (p) {
-    if (state.work.bld.scan.patient && p.id === state.pid) return toast('환자 바코드가 이미 확인되었습니다.');
+    if (w.scan.patient && p.id === state.pid) return toast('환자 바코드가 이미 확인되었습니다.');
+    // 숏컷/스캔에서 채혈관을 먼저 찍었으면: 팔찌가 그 채혈관의 환자여야 하고, 확인한 채혈관은 그대로 둔다
+    if (w.scan.drug && !w.scan.patient) {
+      if (p.id !== state.pid) return tubeMismatch();
+      w.scan.patient = true;
+      showWork('bld');
+      return toast(bloodLeft().length ? '환자가 확인되었습니다. 남은 채혈관을 스캔해 주세요.' : '환자가 확인되었습니다. 채혈 확인을 눌러 주세요.');
+    }
     selectPatient(p.id); // 다른 환자 → (안내 없이) 덮어쓰기, 확인한 채혈관도 초기화
     if (!taskStatus('bld').ok) return openNoOrders('bld');
     state.work.bld.scan.patient = true;
     state.work.bld.tubes = [];
     return showWork('bld');
   }
-  const w = state.work.bld;
-  if (!w.scan.patient) {
+  // '채혈하기' 메뉴는 환자 먼저 (채혈관 먼저는 숏컷/스캔에서만 — tubeFirst)
+  if (!w.scan.patient && !w.scan.drug) {
     return openDialog(
       { title: '환자 스캔 필요', desc: '채혈관보다 환자 바코드를 먼저 스캔해 주세요.\n환자 확인 후 채혈관 바코드를 스캔합니다.' },
       { ok: () => closeSheet() },
     );
   }
   const owner = workOwner('bld', c);
-  if (/9999$/.test(c) || (owner && owner !== state.pid)) {
-    return openDialog(
-      { title: '환자/채혈관 불일치', desc: '환자와 채혈관이 일치하지 않습니다.\n환자 및 채혈관 바코드를 다시 확인해 주세요.' },
-      { ok: () => closeSheet() },
-    );
-  }
+  if (/9999$/.test(c) || (owner && owner !== state.pid)) return tubeMismatch();
   // a known 채혈관 (or its 검체번호); any other label stands for the next tube in the demo
   const o = w.orders.find((x) => x.code === c || x.specimen === c) || bloodLeft()[0];
   if (!o || w.tubes.includes(o.id)) return toast('이미 확인된 채혈관입니다.');
   w.tubes.push(o.id);
-  rerender();
+  showWork('bld');
   const left = bloodLeft().length;
+  if (!w.scan.patient) return toast(`${o.name} 채혈관이 확인되었습니다. 환자 팔찌를 스캔해 주세요.`);
   toast(left ? `${o.name} 채혈관이 확인되었습니다. 다른 채혈관을 스캔해 주세요.` : '모든 채혈관이 확인되었습니다.');
+}
+
+export function tubeMismatch() {
+  openDialog(
+    { title: '환자/채혈관 불일치', desc: '환자와 채혈관이 일치하지 않습니다.\n환자 및 채혈관 바코드를 다시 확인해 주세요.' },
+    { ok: () => closeSheet() },
+  );
+}
+
+/**
+ * 숏컷/스캔에서 채혈관을 먼저 찍은 경우 (2026-12-10 순서도): 채혈관이 환자를 알려 주고(오더 정보 확인), 그 채혈관은
+ * '확인'으로 둔 채 환자 팔찌를 기다린다. '채혈하기' 메뉴에서는 지금처럼 환자 먼저('환자 스캔 필요').
+ */
+export function tubeFirst(c) {
+  const owner = workOwner('bld', c);
+  selectPatient(owner);
+  if (!taskStatus('bld').ok) return openNoOrders('bld');
+  const w = state.work.bld;
+  const o = w.orders.find((x) => x.code === c || x.specimen === c);
+  w.scan.drug = true;
+  w.tubes = [o.id];
+  showWork('bld');
+  toast(`${o.name} 채혈관이 확인되었습니다. 환자 팔찌를 스캔해 주세요.`);
 }
 
 function bloodCard(o) {
@@ -204,7 +234,7 @@ function bloodCard(o) {
 }
 
 /** 채혈관 목록 (medlist-head + wcards). */
-function bldList(interactive) {
+export function bldList(interactive) {
   const w = state.work.bld;
   const n = w.orders.length;
   const done = bloodDone();
@@ -233,6 +263,15 @@ function bldFoot() {
 function bloodTask() {
   const w = state.work.bld;
   const prn = state.orders.some((o) => o.prn);
+  if (w.scan.drug && !w.scan.patient) {
+    // 채혈관 먼저 (숏컷/스캔): 채혈관이 환자를 알려 줌 — 환자 팔찌 스캔은 아직
+    return `${header({ title: KINDS.bld.title, left: 'back', right: 'menu' })}${resetBar()}
+      <div class="screen-body scroll task-w">
+        <div class="task-top">${aiButton()}${patientCard({ prn, scanWarn: true })}</div>
+        ${bldList(false)}
+        ${stickyButton('환자정보 스캔하기', 'scan-patient')}
+      </div>`;
+  }
   if (!w.scan.patient) {
     // a chosen patient: 환자정보 비활성 and the 채혈관 dim until the wristband is scanned
     return `${header({ title: KINDS.bld.title, left: 'back', right: 'menu' })}${resetBar()}
@@ -389,7 +428,7 @@ function trfHint() {
   return [false, `${given ? `${given}단위 수혈 시작 · 다음 ` : ''}혈액백의 혈액번호와 혈액제제 바코드를 모두 스캔해 주세요.`];
 }
 
-function trfList(interactive) {
+export function trfList(interactive) {
   const units = trfUnits();
   const [all, hint] = trfHint();
   return `
@@ -890,12 +929,13 @@ register('wdone', {
 });
 
 /**
- * 확인 → 환자허브에서 환자를 골라 시작한 업무는 환자허브 (그때의 페이지), 업무 메뉴 · 퀵메뉴 · 스캔으로 시작한 업무는
- * 그 업무의 바코드 스캔 안내 화면.
+ * 확인 → 환자허브에서 환자를 골라 시작한 업무는 환자허브 (그때의 페이지), 숏컷/스캔으로 시작한 업무는 스캔 화면,
+ * 업무 메뉴 · 퀵메뉴로 시작한 업무는 그 업무의 바코드 스캔 안내 화면.
  */
 export function toWorkScan(kind) {
   resetWork();
   if (state.origin === 'hub') return backTo('hub');
+  if (state.origin === 'scan') return backToOr('qscan', 'hub'); // 숏컷/스캔으로 시작한 업무 (2026-12-10)
   backTo(kind === 'vital' ? 'vital' : 'wtask', { kind });
   replace('wscan', { kind }, 'fade');
 }

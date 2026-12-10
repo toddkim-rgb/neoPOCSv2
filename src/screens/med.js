@@ -5,7 +5,7 @@
 // Errors and confirmations are popups over the current screen: common-error-01/02, neo-med-error-03, neo-med-prn-01.
 // Six sample patients: a wristband selects that patient; a prescription names its own patient (처방 우선 스캔), and a
 // wristband/prescription of two different patients is 환자/처방 불일치.
-import { register, go, replace, backTo, rerender } from '../router.js';
+import { register, go, replace, backTo, backToOr, inStack, rerender, currentScreen } from '../router.js';
 import {
   header, button, aiButton, aiBarButton, AI_BAR_ACTIONS, statusBlock, doneCards, patientCard, medList, badge, esc, toast, openSheet, closeSheet, openDialog, asset3d, resetBar,
 } from '../ui.js';
@@ -99,8 +99,13 @@ function scanDrug(owner) {
 // (예전엔 여기서 바로 startCheck('med')를 불렀음 — administer 액션의 hamPending() 분기가 그 역할을 대신한다).
 function showMedTask() {
   if (document.querySelector('.scr-task')) return rerender();
+  // 숏컷/스캔 · 오더 정보 확인 화면은 뒤에 남겨 둔다(뒤로가기 · 완료 후 복귀); 투약하기 바코드 스캔 화면은 목록으로 바뀜
+  if (QUICK_SCREENS.includes(currentScreen()?.name)) return go('task');
   replace('task', {}, 'fade');
 }
+
+/** 숏컷/스캔 흐름의 화면 (quick.js): 업무 화면이 이 위에 열린다. */
+export const QUICK_SCREENS = ['qscan', 'qorder'];
 
 export const hamPending = () => highAlertOrders().length > 0 && !state.ham?.done;
 
@@ -190,6 +195,8 @@ export function openMedDialog(kind, { then = 'hub', check = 'med' } = {}) {
         resetPatient();
         resetWork();
         state.hubTab = 'urgent';
+        // 숏컷/스캔으로 시작한 업무 (스캔 화면이 뒤에 있음): 이전 단계 = 스캔 화면 (2026-12-10)
+        if (state.origin === 'scan' && then !== 'menu' && inStack('qscan')) return backTo('qscan');
         backTo('hub');
         // 햄버거 아이콘 → 햄버거메뉴
         if (then === 'menu') go('navmenu');
@@ -711,12 +718,13 @@ register('done', {
 });
 
 /**
- * 확인 → 환자허브에서 환자를 골라 시작했으면 환자허브, 업무 메뉴로 시작했으면 투약하기 바코드 스캔 안내 화면
- * (the administered doses stay in the history).
+ * 확인 → 환자허브에서 환자를 골라 시작했으면 환자허브, 숏컷/스캔으로 시작했으면 스캔 화면(2026-12-10), 업무 메뉴로
+ * 시작했으면 투약하기 바코드 스캔 안내 화면 (the administered doses stay in the history).
  */
 function toScan() {
   resetPatient();
   if (state.origin === 'hub') return backTo('hub');
+  if (state.origin === 'scan') return backToOr('qscan', 'hub');
   backTo('task');
   replace('scan', {}, 'fade');
 }

@@ -5691,3 +5691,19 @@ html.shot .rec-dot,
 html.shot .rec-bars i {
   animation: none;
 }
+
+/* ---------- 숏컷/스캔: 오더 정보 확인 (qorder, 2026-12-10 순서도) ---------- */
+.qorder .tube-hint {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.qorder-links {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.qorder-links .btn {
+  height: 48px;
+  font-size: 18px;
+}

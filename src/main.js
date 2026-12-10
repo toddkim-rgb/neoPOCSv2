@@ -1,11 +1,12 @@
 import { Capacitor, SystemBars } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { reset, back, currentScreen } from './router.js';
-import { closeSheet, sheetOpen } from './ui.js';
+import { closeSheet, sheetOpen, toast } from './ui.js';
 import { state, newHamCheck, selectPatient, completeTask, trfUnits } from './state.js';
 import { NURSE2, HAM_CHECKS, TRF_CHECKS } from './data.js';
 import { attachScanner } from './scanner.js';
 import { openMedDialog } from './screens/med.js';
+import { startQuickScan } from './screens/quick.js';
 import './screens/entry.js';
 import './screens/hub.js';
 import './screens/med.js';
@@ -189,13 +190,20 @@ window.addEventListener('screenchange', () => {
   SystemBars.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
 });
 
+// 작성 중인 기록이 있는 화면: PDA 스캔으로 다른 업무로 넘어가면 입력이 사라지므로 숏컷/스캔을 시작하지 않는다
+const WRITING = new Set(['voice', 'vreview', 'vpump', 'vwound', 'vother', 'media', 'trfcheck']);
+
 attachScanner((code) => {
   // a popup waiting for a wristband takes the scan first
   feedback('scan');
   if (takePatientScan(code)) return;
   if (sheetOpen()) closeSheet(true);
   const cur = currentScreen();
-  cur?.screen.onScan?.(code, cur.params);
+  if (!cur) return;
+  if (cur.screen.onScan) return cur.screen.onScan(code, cur.params);
+  // 2026-12-10: 스캔 처리가 없는 화면 (환자허브 · 햄버거메뉴 · 환자상세 …)의 PDA 스캔 버튼 = 숏컷/스캔
+  if (WRITING.has(cur.name)) return toast('작성 중인 기록을 저장하거나 취소한 뒤 스캔해 주세요.');
+  startQuickScan(code);
 });
 
 /* ---------------- start ---------------- */
