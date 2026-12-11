@@ -10,6 +10,8 @@ import { PATIENTS, patientById, fullName } from '../patients.js';
 import { state, urgentItems, taskStatus, selectPatient, TASK_LABEL, trfDue } from '../state.js';
 import { aiBar, mountAiBar, AI_ACTIONS, aiBack, startMenu, onHubTab, TODO } from '../aibar.js';
 import { openCheck } from './transfuse.js';
+import { MOTHERS } from '../mothers.js';
+import { startMother, startMilk } from './mother.js';
 
 const TABS = ['my', 'urgent', 'menu'];
 const PAGE_W = 412; // design px
@@ -84,8 +86,12 @@ function urgentTab() {
 /* ---------------- MY환자: 이름 / 위치 / 업무 정렬 ---------------- */
 // one row per sample patient; `last`(마지막 처리 업무)의 `task`는 '업무' 정렬에만 쓰고, 칩 자체는 남은 오더
 // 업무 수로 바꿔 보여준다(2026-12-02 요청: 완료 표시 대신 '남은 업무 N건', 없으면 칩 자체를 안 보여줌).
-const myPatients = () =>
-  PATIENTS.map((p) => ({ id: p.id, name: fullName(p), meta: [p.bed, p.detail], sex: p.sex, ...state.pt[p.id].last }));
+// v2.7.0 (2026-12-11 요청): 모유수유 유형 산모(김영희 · 이희정)도 같은 목록에 — 칩 '모유수유', 누르면 산모 업무 시트
+const MY_MOTHERS = MOTHERS.filter((m) => m.my);
+const myPatients = () => [
+  ...PATIENTS.map((p) => ({ id: p.id, name: fullName(p), meta: [p.bed, p.detail], sex: p.sex, ...state.pt[p.id].last })),
+  ...MY_MOTHERS.map((m) => ({ id: m.id, name: `${m.name}(${m.id})`, meta: [m.bed, m.detail], sex: 'f', task: 4, mother: true })),
+];
 /** 남은 오더 업무 수: 투약·채혈·수혈 중 실제로 대기 중인 것만 센다(투약 PRN만 남은 건 제외, 활력징후는 오더가 아니라 제외). */
 const ordersLeft = (pid) => CARE_KINDS.filter((k) => taskStatus(k, pid).tone === 'wait').length;
 
@@ -114,6 +120,14 @@ const sortRow = () =>
 const myRows = () =>
   sortedPatients()
     .map((p) => {
+      if (p.mother) {
+        return `
+        <button class="myrow" data-key="${esc(p.name)}" data-act="my-mother" data-mid="${p.id}">
+          <img class="myrow-ava" src="${asset3d('avatar-female')}" alt="">
+          <span class="myrow-body"><span class="myrow-name">${esc(p.name)}</span>${meta(p.meta)}</span>
+          ${chip('모유수유', 'pink')}
+        </button>`;
+      }
       const left = ordersLeft(p.id);
       return `
         <button class="myrow" data-key="${esc(p.name)}" data-act="my-patient" data-pid="${p.id}">
@@ -128,7 +142,7 @@ function myTab() {
   return `
     <div class="hub-hello">
       <span class="hub-spark">${sparkles('hub-spark-m')}</span>
-      <p class="hub-headline">나의 환자리스트는<br><span class="gtext">${PATIENTS.length}명</span> 입니다.</p>
+      <p class="hub-headline">나의 환자리스트는<br><span class="gtext">${PATIENTS.length + MY_MOTHERS.length}명</span> 입니다.</p>
     </div>
     ${sortRow()}
     <div class="mylist">${myRows()}</div>`;
@@ -154,6 +168,38 @@ function applySort(id) {
     row.style.transition = 'transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1)';
     row.style.transform = '';
   }
+}
+
+/* ---------------- MY환자 → 산모 업무 시트 (v2.7.0): 산모아기확인 · 신생아별 모유수유 ---------------- */
+function openMotherSheet(mid) {
+  const m = MOTHERS.find((x) => x.id === mid);
+  const row = (act, img, label, st, extra = '') => `
+      <button class="opt task-opt" data-sheet-act="${act}"${extra}>
+        <img class="ico3d tile" src="${asset3d(img)}" alt="">
+        <span class="lbl">${esc(label)}</span>
+        <span class="task-st wait">${esc(st)}</span>
+        <span class="chev">${icon.chevronRight}</span>
+      </button>`;
+  openSheet(
+    `<div class="sheet-head"><p class="sheet-title">${esc(m.name)}(${m.id})</p>${chip('모유수유', 'pink')}</div>
+     <div class="sheet-sub task-sub">${meta([m.bed, m.detail])}<span class="task-dx">${esc(m.dx)}</span></div>
+     <div class="sheet-list task-list">
+       ${row('mb', 'mb-check', '산모아기확인', `신생아 ${m.babies.length}명`)}
+       ${m.babies.map((b) => row('bm', 'mother-baby', `모유수유 · ${b.name}`, m.feed ? `${m.feed.how} ${m.feed.ml}ml` : '', ` data-code="${b.code}"`)).join('')}
+     </div>`,
+    {
+      mb: () => {
+        closeSheet();
+        startMother('hub', m.barcode);
+        toast(`${m.name} 산모의 팔찌를 스캔해 주세요.`);
+      },
+      bm: (t) => {
+        closeSheet();
+        startMilk('hub', t.dataset.code);
+        toast('신생아 팔찌를 스캔해 주세요.');
+      },
+    },
+  );
 }
 
 /* ---------------- MY환자 → 업무 선택 시트 ---------------- */
@@ -201,7 +247,7 @@ export function openTaskSheet(pid, { onTask = (k) => startMenu(k, pid) } = {}) {
   );
 }
 
-/* ---------------- 메뉴 24종 ---------------- */
+/* ---------------- 메뉴 6종 (v2.7.1: 전체 메뉴와 같은 목록) ---------------- */
 function menuTab() {
   return `
     <div class="menu-grid">
@@ -331,6 +377,7 @@ register('hub', {
     // 수혈 15분 체크 → 체크 화면 (활력징후 · 이상반응)
     'trf-check': (t) => openCheck(t.dataset.pid, t.dataset.unit),
     'my-patient': (t) => openTaskSheet(t.dataset.pid),
+    'my-mother': (t) => openMotherSheet(t.dataset.mid),
     todo: () => toast(TODO),
   },
   onBack: () => {

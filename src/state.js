@@ -1,5 +1,6 @@
-import { PATIENT, HAM_CHECKS, NURSE, NURSE2, MENU_GROUPS, DEFAULT_QUICK, ROOMS } from './data.js';
+import { PATIENT, HAM_CHECKS, NURSE, NURSE2, MENUS, DEFAULT_QUICK, ROOMS } from './data.js';
 import { PATIENTS, DEFAULT_PID, URGENT, patientById, profileOf } from './patients.js';
+import { resetMothers } from './mothers.js';
 
 /** 사용자설정 defaults (design: 투약·수혈 알림 on 30분, 퀵메뉴 투약/채혈/활력/산모아기, 2차인증 on, 자동 로그아웃 30분). */
 export function defaultSettings() {
@@ -8,8 +9,7 @@ export function defaultSettings() {
   // 따로 가짐(상세 알림 설정에서 '수혈 경과'로 표시) — 수혈 시작 후 15분 체크 알람(transfuse.js의 CHECK_MIN)과는 별개.
   const min = { trf: 15 };
   return {
-    alarms: Object.fromEntries(MENU_GROUPS.flatMap((g) => g.items.map((i) => [i.key, { on: !!on[i.key], min: min[i.key] || 30 }]))),
-    open: { perform: true }, // 메뉴별 알림 설정: expanded groups
+    alarms: Object.fromEntries(MENUS.map((i) => [i.key, { on: !!on[i.key], min: min[i.key] || 30 }])),
     quick: [...DEFAULT_QUICK],
     autoLogout: 30,
     piiSec: 10, // 개인정보 자동 가림: seconds without a touch (0 = 끄기) — pii.js
@@ -291,6 +291,7 @@ export function resetDemo() {
   state.planTab = 'all';
   state.detailOpen = { memo: false, plan: false };
   state.doneInfo = null;
+  resetMothers(); // 산모아기확인 · 모유수유 (v2.7.0)
   selectPatient(DEFAULT_PID, { force: true });
 }
 

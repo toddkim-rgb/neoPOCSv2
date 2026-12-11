@@ -13,6 +13,7 @@ import { PATIENTS, DEFAULT_PID, patientByCode, patientById, fullName } from '../
 import { state, resetPatient, resetWork, selectPatient, taskStatus, trfUnits, unitStatus } from '../state.js';
 import { handleMedScan, openMedDialog, openScanSim, patientSims, firstOrder, otherDrugSim, confirmReset, openNoOrders, FAIL_SIM } from './med.js';
 import { handleWorkScan, tubeFirst, tubeMismatch, bldList, trfList } from './work.js';
+import { quickMotherScan } from './mother.js';
 
 const norm = (code) => String(code ?? '').trim().toUpperCase();
 
@@ -34,6 +35,7 @@ export function quickScan(code) {
   resetPatient();
   resetWork();
   state.origin = 'scan'; // 스캔으로 시작한 업무: 완료 후 · 초기화 후 이 스캔 화면
+  if (quickMotherScan(c)) return; // v2.7.0: 산모 팔찌 · 신생아 팔찌 · 모유 라벨
   const p = patientByCode(c);
   const label = p ? null : labelOwner(c);
   // a wristband (any other label stands for the selected patient, so the demo always moves on)

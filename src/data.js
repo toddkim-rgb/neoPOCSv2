@@ -148,68 +148,20 @@ export const DEMO_DATE = '2026-09-17';
 export const doneAt = (time) => `${DEMO_DATE.replace(/-/g, '.')} ${time}`;
 export const VITAL_STEP = { SBP: 1, DBP: 1, PR: 1, RR: 1, BT: 0.1, SpO2: 1 };
 
-/* ---------- 전체 메뉴 24종 (햄버거메뉴 · 사용자설정 · 퀵메뉴) ----------
-   group colours follow the design legend: 파랑 수행 · 주황 조회 · 초록 측정 · 마젠타(보라) 기록 · 노랑 물류 · 민트 행정.
-   `go` = a flow the prototype implements, `icon` = 3D tile for the hub quick menu, `alarm` = 경과 알림 label. */
-export const MENU_GROUPS = [
-  {
-    key: 'perform', label: '수행관리', color: '#44a0d6',
-    items: [
-      { key: 'med', label: '투약하기', go: 'med', icon: 'sc-pill', alarm: '투약 오더 경과' },
-      { key: 'bld', label: '채혈하기', go: 'bld', icon: 'sc-syringe', alarm: '채혈 오더 경과' },
-      { key: 'trf', label: '수혈하기', go: 'trf', icon: 'blood', alarm: '수혈 경과' },
-      { key: 'nar', label: '마약/항정 인수인계', icon: 'narcotic' },
-      { key: 'chemo', label: '주사항암재확인', icon: 'chemo' },
-    ],
-  },
-  {
-    key: 'inquiry', label: '조회관리', color: '#e7954d',
-    items: [
-      { key: 'expiry', label: '약품유효기간', icon: 'hourglass' },
-      { key: 'own', label: '지참약확인', icon: 'own-meds' },
-      { key: 'arrival', label: '혈액도착확인', icon: 'blood-arrival' },
-      { key: 'diet', label: '식이관리', icon: 'diet' },
-    ],
-  },
-  {
-    key: 'measure', label: '측정관리', color: '#79c97d',
-    items: [
-      { key: 'vital', label: '활력징후', go: 'vital', icon: 'sc-vital', alarm: '측정 후 경과 알림' },
-      { key: 'body', label: '신체계측', icon: 'body-measure' },
-      { key: 'preop', label: '수술전확인', icon: 'pre-op' },
-      { key: 'mother', label: '산모아기확인', short: '산모아기', icon: 'sc-mother' },
-    ],
-  },
-  {
-    key: 'record', label: '기록관리', color: '#a16bff',
-    items: [
-      { key: 'photo', label: '사진전송', icon: 'photo' },
-      { key: 'care', label: '간호처치', icon: 'nursing-care' },
-      { key: 'msg', label: '메신저', icon: 'messenger' },
-      { key: 'consent', label: '동의서', icon: 'consent' },
-    ],
-  },
-  {
-    key: 'logistics', label: '물류관리', color: '#eec567',
-    items: [
-      { key: 'pharm', label: '약제물품', icon: 'pharmacy-delivery' },
-      { key: 'asset', label: '고정자산', icon: 'asset-register' },
-      { key: 'move', label: '환자이송', icon: 'transfer' },
-    ],
-  },
-  {
-    key: 'admin', label: '행정관리', color: '#65d7ea',
-    items: [
-      { key: 'pcheck', label: '환자확인', icon: 'patient-check-45' },
-      { key: 'sinfo', label: '물품정보', icon: 'supply-info' },
-      { key: 'susage', label: '물품사용량', icon: 'supply-usage' },
-      { key: 'order2', label: '2차오더', icon: 'second-order' },
-    ],
-  },
+/* ---------- 전체 메뉴 6종 (v2.7.1, 2026-12-11 요청: 구현된 업무만 남기고 분류(그룹) 삭제) ----------
+   햄버거메뉴 · 환자허브 메뉴 탭 · 사용자설정(메뉴별 알림 · 퀵메뉴)이 모두 이 목록을 그대로 쓴다.
+   `go` = 시작 흐름, `icon` = 퀵메뉴 · 업무 선택 3D 아이콘, `tile` = 메뉴 탭 아이콘, `alarm` = 경과 알림 이름,
+   `color` = 목록 점 색 (업무 화면 테마: 파랑, 활력징후만 초록). */
+const MENU_BLUE = '#44a0d6';
+export const MENUS = [
+  { key: 'med', label: '투약하기', go: 'med', icon: 'sc-pill', tile: 'pill-45', alarm: '투약 오더 경과', color: MENU_BLUE },
+  { key: 'bld', label: '채혈하기', go: 'bld', icon: 'sc-syringe', tile: 'syringe-45', alarm: '채혈 오더 경과', color: MENU_BLUE },
+  { key: 'trf', label: '수혈하기', go: 'trf', icon: 'blood', tile: 'blood', alarm: '수혈 경과', color: MENU_BLUE },
+  { key: 'vital', label: '활력징후', go: 'vital', icon: 'sc-vital', tile: 'vital-45', alarm: '측정 후 경과 알림', color: '#79c97d' },
+  { key: 'mother', label: '산모아기확인', short: '산모아기', go: 'mother', icon: 'mb-check', tile: 'mb-check', alarm: '산모아기확인 경과', color: MENU_BLUE },
+  { key: 'milk', label: '모유수유', go: 'milk', icon: 'sc-mother', tile: 'mother-baby', alarm: '수유 예정 경과', color: MENU_BLUE },
 ];
-export const MENU_ITEM = Object.fromEntries(
-  MENU_GROUPS.flatMap((g) => g.items.map((i) => [i.key, { ...i, group: g.key, groupLabel: g.label, color: g.color }])),
-);
+export const MENU_ITEM = Object.fromEntries(MENUS.map((i) => [i.key, i]));
 // v2.6 (2026-12-09 요청): 투약/채혈/수혈 통합(v2.5)을 다시 업무별 메뉴로 나눔 — 퀵메뉴 기본값도 통합 전으로.
 export const DEFAULT_QUICK = ['med', 'bld', 'vital', 'mother']; // 퀵메뉴 기본값 (최대 4건)
 
@@ -250,14 +202,8 @@ export function createMemos() {
   ];
 }
 
-export const MENU = [
-  ['pill-45', '투약하기', 'med'], ['syringe-45', '채혈하기', 'bld'], ['blood', '수혈하기', 'trf'], ['hourglass', '약품유효기간'],
-  ['blood-arrival', '혈액 도착 확인'], ['own-meds', '지참약 확인'], ['vital-45', '활력 징후', 'vital'], ['narcotic', '마약/항정'],
-  ['pre-op', '수술 전 확인'], ['body-measure', '신체 계측'], ['photo', '사진 전송'], ['nursing-care', '간호 처치 시행'],
-  ['messenger', '메신저'], ['mother-baby', '산모 아기 확인'], ['transfer', '환자이송'], ['chemo', '주사항암제'],
-  ['diet', '식이관리'], ['consent', '동의서 조회'], ['patient-check-45', '환자확인'], ['second-order', '2차오더'],
-  ['supply-usage', '물품사용량'], ['pharmacy-delivery', '약제물품배송'], ['supply-info', '물품정보조회'], ['asset-register', '고정자산등록'],
-];
+// 환자허브 메뉴 탭 타일: [아이콘, 이름, 시작 흐름] — v2.7.1부터 전체 메뉴와 같은 6개
+export const MENU = MENUS.map((i) => [i.tile, i.label, i.go]);
 
 // AI voice nursing record (the logged-in nurse talking with the patient)
 export const TRANSCRIPT = [

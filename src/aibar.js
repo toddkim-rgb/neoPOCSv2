@@ -9,6 +9,7 @@ import { MENU, MENU_ITEM } from './data.js';
 import { PATIENTS, DEFAULT_PID } from './patients.js';
 import { state, resetPatient, selectPatient } from './state.js';
 import { startWork } from './screens/work.js';
+import { startMother, startMilk } from './screens/mother.js';
 import { openLogout, openRoomSheet } from './screens/nav.js';
 import { startFreeMemo } from './screens/voice.js';
 import { startCamera, startAttach, openPhotoSheet } from './screens/vitals.js';
@@ -92,6 +93,8 @@ export function startMed(pid) {
 export function startMenu(key, pid) {
   if (key === 'med') return startMed(pid);
   if (['bld', 'trf', 'vital'].includes(key)) return startWork(key, pid);
+  if (key === 'mother') return startMother();
+  if (key === 'milk') return startMilk();
   toast(TODO);
 }
 
@@ -136,6 +139,8 @@ export function runCommand(raw) {
   if (/모니터/.test(q)) return startCamera({ shoot: 'device' });
   if (/사진|촬영|카메라/.test(q)) return openPhotoSheet();
   if (/활력|바이탈|vital|혈압|체온|맥박/i.test(q)) return startWork('vital');
+  if (/모유|수유/.test(q)) return startMilk();
+  if (/산모|아기|신생아/.test(q)) return startMother();
   if (/스캔/.test(q)) return go('qscan');
   // 시스템/설정 제어형: 우선 화면 이동
   if (/로그아웃/.test(q)) return openLogout();

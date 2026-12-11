@@ -20,6 +20,7 @@ import './screens/quick.js';
 import './screens/transfuse.js';
 import './screens/media.js';
 import './screens/update.js';
+import './screens/mother.js';
 import { install } from './versions.js';
 import { startPii } from './pii.js';
 import { initSwipe } from './swipe.js';
@@ -258,7 +259,7 @@ function startShot(name) {
   if (p.sheet) {
     const id = p.id || 'o2';
     const cur = currentScreen();
-    // a screen may expose `sheet-<name>` for its own sheets (setting: slot1/slot2, navmenu: room)
+    // a screen may expose `sheet-<name>` for its own sheets (setting: slot1, navmenu: room)
     const act = cur.screen.actions[`sheet-${p.sheet}`] ? `sheet-${p.sheet}` : p.sheet === 'time' ? 'time-sheet' : 'status-sheet';
     cur.screen.actions[act]({ dataset: { id } }, cur.params);
     document.querySelector('.sheet-wrap')?.classList.add('open');

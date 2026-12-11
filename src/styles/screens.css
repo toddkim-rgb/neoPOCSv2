@@ -3096,6 +3096,13 @@ html.shot .cam-sway {
   color: var(--c-text);
 }
 /* 메뉴별 알림 설정: 경과 시간 설정이 있는 줄의 라벨 — 누르면 상세 알림 설정 화면으로 이동 (2026-12-07 neo-nav-setting-02) */
+/* 메뉴별 알림 (v2.7.1): 분류 없이 한 카드 — 들여쓰기 없이, 첫 줄은 위 선 없음 */
+.set-alarms .set-row {
+  padding-left: 17px;
+}
+.set-alarms .set-row:first-child {
+  border-top: 0;
+}
 .set-row-lbl {
   display: flex;
   align-items: center;
@@ -3243,34 +3250,26 @@ html.shot .cam-sway {
 .navmenu .set-label {
   margin-top: 16px;
 }
+/* 전체 메뉴 (v2.7.1, 2026-12-11 요청): 분류 제목 없이 6개 메뉴 */
 .nav-list {
-  padding: 0 0 10px;
+  padding: 4px 0;
   border-radius: 12px;
   background: var(--c-white);
-}
-.nav-g {
-  height: 38px;
-  padding: 0 17px;
-  border-top: 1px solid #f1f2f4;
-  border-bottom: 1px solid #f1f2f4;
-  font-size: 13px;
-  line-height: 38px;
-  color: var(--c-slate);
-}
-.nav-g:first-child {
-  border-top: 0;
 }
 .nav-item {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 40px;
-  padding: 0 31px;
-  font-size: 14px;
-  line-height: 16px;
+  height: 48px;
+  padding: 0 17px;
+  font-size: 16px;
+  line-height: 18px;
   color: var(--c-text);
   text-align: left;
+}
+.nav-item + .nav-item {
+  border-top: 1px solid #f1f2f4;
 }
 .nav-item:active,
 .set-ghead:active,
@@ -5706,4 +5705,167 @@ html.shot .rec-bars i {
 .qorder-links .btn {
   height: 48px;
   font-size: 18px;
+}
+
+/* ---------- 산모아기확인 · 모유수유 (v2.7.0, 2026-12-11) ---------- */
+/* 산모 · 신생아 카드는 환자카드(.pcard) 기본 스타일 그대로 (2026-12-11 통일 요청) */
+.badge.mb-twin {
+  background: #fff1f4;
+  border-color: #ff8fa6;
+  color: #d6264a;
+}
+.badge.mb-seq {
+  margin-left: 6px;
+  min-width: 20px;
+  background: #fff1f4;
+  border-color: #ff8fa6;
+  color: #d6264a;
+}
+.mb-points,
+.mb-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-white);
+}
+.mb-label {
+  font-size: 13px;
+  line-height: 15px;
+  font-weight: 700;
+  color: var(--c-slate);
+}
+.mb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mb-chips .chip {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.mb-at {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--c-blue-deep);
+}
+.mb-at svg {
+  width: 14px;
+  height: 14px;
+}
+.mb-store {
+  margin-left: 6px;
+  font-size: 13px;
+  color: var(--c-slate);
+}
+.mb-left {
+  color: var(--c-blue-deep);
+}
+.mb-left.soon {
+  color: #c4651c;
+}
+.mb-left.bad {
+  color: var(--c-danger-text);
+  font-weight: 700;
+}
+.wcard.mbmilk.bad,
+.wcard.mbmilk.gone {
+  border-color: var(--c-danger);
+  background: var(--c-danger-bg);
+}
+.wcard.mbmilk.bad .tube-st,
+.wcard.mbmilk.gone .tube-st {
+  border-color: var(--c-danger);
+  color: var(--c-danger-text);
+}
+.wcard.mbmilk.used {
+  opacity: 0.55;
+}
+.mb-note {
+  margin: 8px 4px 0;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--c-gray);
+}
+.mb-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mb-stepbtn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--c-line);
+  border-radius: 50%;
+  background: var(--c-surface);
+  color: var(--c-slate);
+}
+.mb-stepbtn svg {
+  width: 20px;
+  height: 20px;
+}
+.mb-ml {
+  min-width: 70px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--c-text);
+}
+.mb-ml b {
+  font-size: 22px;
+  font-weight: 700;
+}
+.mb-of {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--c-gray);
+}
+/* 산모아기확인 · 모유수유 (2026-12-11 요청): 스캔/수행 버튼은 내용이 짧아도 화면 하단 공통 위치에 고정 (길면 sticky) */
+.mb-w .sticky-foot {
+  margin-top: auto;
+}
+/* 만료 · 폐기 모유 카드 삭제: 투약 목록과 같은 왼쪽 스와이프 (2026-12-11 요청) */
+.mswipe.mbswipe {
+  border-radius: 8px;
+}
+.mswipe > .wcard {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mswipe.dragging > .wcard {
+  transition: none;
+}
+.mswipe.open > .wcard {
+  transform: translateX(-128px);
+}
+/* 확인된 모유 카드 안의 수유 방법 · 수유량 (2026-12-11 요청) */
+.wcard.mbmilk .mb-feed {
+  margin: 8px 4px 2px 0;
+  border-color: #b9def2;
+}
+.wcard.mbmilk.frozen {
+  border-color: #9cc8f0;
+  background: #f3f9ff;
+}
+.wcard.mbmilk.frozen .tube-st {
+  border-color: #6aa9e0;
+  color: #2f7ec2;
+}
+.gchip.pink {
+  background: linear-gradient(var(--c-surface), var(--c-surface)) padding-box, linear-gradient(90deg, #ffb3c2, #ff6f8f) border-box;
+}
+.gchip.pink span {
+  background: linear-gradient(90deg, #ff9fb3, #e8476c);
+  -webkit-background-clip: text;
+  background-clip: text;
 }

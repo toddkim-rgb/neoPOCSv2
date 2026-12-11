@@ -1,4 +1,5 @@
 // 투약 리스트 스와이프 (요청, not in the Figma file): pushing a `.mswipe` card to the left shows '삭제' · '취소'
+// (2026-12-11: 모유수유의 만료 · 폐기 모유 카드 `.wcard` 도 같은 방식)
 // behind it. A long-press on the card opens it too (장갑을 끼면 스와이프가 어려워서). Only one row is open at a time;
 // a touch anywhere else, or a tap on the open card, closes it. Rows marked `.fixed` do not move.
 import { feedback } from './feedback.js';
@@ -31,7 +32,7 @@ function down(e) {
   const sw = e.target.closest('.mswipe');
   closeSwipes(sw); // a touch anywhere else closes the open row
   if (!sw || sw.classList.contains('fixed') || e.target.closest('.mswipe-acts')) return;
-  const card = sw.querySelector('.med-card');
+  const card = sw.querySelector('.med-card, .wcard');
   const open = sw.classList.contains('open');
   g = { sw, card, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), base: open ? -OPEN_W : 0, dx: open ? -OPEN_W : 0, axis: null, long: false };
   // long-press: open the row in place

@@ -3,7 +3,7 @@
 import { register, go, pop, reset, backTo, rerender } from '../router.js';
 import { header, asset3d, esc, toast, openSheet, closeSheet, openDialog } from '../ui.js';
 import { icon } from '../icons.js';
-import { NURSE, MENU_GROUPS, MENU_ITEM, ROOMS } from '../data.js';
+import { NURSE, MENUS, MENU_ITEM, ROOMS } from '../data.js';
 import { PATIENTS } from '../patients.js';
 import { state, resetUser, urgentItems } from '../state.js';
 import { startMenu } from '../aibar.js';
@@ -56,25 +56,15 @@ function toggleAlarm(t) {
   rerender();
 }
 
-function alarmGroup(g) {
-  const open = !!state.settings.open[g.key];
-  const head = `
-    <button class="set-ghead" data-act="toggle-group" data-g="${g.key}" aria-expanded="${open}">
-      <i class="gdot" style="background:${g.color}"></i><span>${g.label}</span>
-      <span class="chev${open ? ' open' : ''}">${icon.arrowDown}</span>
-    </button>`;
-  if (!open) return `<div class="set-card">${head}</div>`;
-  const rows = g.items
-    .map(
-      (i) => `
-      <div class="set-row">
-        <button class="set-row-lbl" data-act="alarm-detail" data-k="${i.key}"><span>${esc(i.label)}</span>${icon.chevronRight}</button>
-        ${toggle(state.settings.alarms[i.key].on, 'alarm', `data-k="${i.key}"`)}
-      </div>`,
-    )
-    .join('');
-  return `<div class="set-card open" style="border-color:${g.color}">${head}<div class="set-gbody">${rows}</div></div>`;
-}
+// v2.7.1 (2026-12-11 요청): 분류(그룹) 접기/펼치기 없이 6개 메뉴를 한 카드에 바로 나열
+const alarmList = () => `
+  <div class="set-card set-alarms">${MENUS.map(
+    (i) => `
+    <div class="set-row">
+      <button class="set-row-lbl" data-act="alarm-detail" data-k="${i.key}"><span>${esc(i.label)}</span>${icon.chevronRight}</button>
+      ${toggle(state.settings.alarms[i.key].on, 'alarm', `data-k="${i.key}"`)}
+    </div>`,
+  ).join('')}</div>`;
 
 /* ---------------- 상세 알림 설정 (neo-nav-setting-02) ---------------- */
 register('alarm-detail', {
@@ -133,7 +123,7 @@ register('setting', {
         <button class="set-stat" data-act="to-tab" data-tab="my"><span>MY환자</span><b class="gtext">${PATIENTS.length}명</b></button>
       </div>
       <p class="set-label">메뉴별 알림 설정</p>
-      <div class="set-groups">${MENU_GROUPS.map(alarmGroup).join('')}</div>
+      ${alarmList()}
       <p class="set-label">퀵 메뉴 설정</p>
       <div class="set-slots">${[0, 1, 2, 3].map(slot).join('')}</div>
       <p class="set-label">기타 설정</p>
@@ -158,11 +148,6 @@ register('setting', {
       state.hubTab = t.dataset.tab;
       backTo('hub');
     },
-    'toggle-group': (t) => {
-      const g = t.dataset.g;
-      state.settings.open[g] = !state.settings.open[g];
-      rerender();
-    },
     alarm: toggleAlarm,
     'alarm-detail': (t) => go('alarm-detail', { k: t.dataset.k }),
     'auto-min': (t) => {
@@ -183,28 +168,18 @@ register('setting', {
     slot: (t) => openSlotSheet(+t.dataset.i),
     logout: () => openLogout(),
     ...APP_INFO_ACTIONS,
-    // ?shot=setting&sheet=slot1|slot2
+    // ?shot=setting&sheet=slot1
     'sheet-slot1': () => openSlotSheet(0),
-    'sheet-slot2': () => openSlotSheet(0, 'perform'),
   },
 });
 
-/* ---------------- 퀵 슬롯 선택: 1Depth 그룹 → 2Depth 메뉴 ---------------- */
-function openSlotSheet(i, group = null) {
+/* ---------------- 퀵 슬롯 선택 (v2.7.1: 분류 단계 없이 6개 메뉴에서 바로 선택) ---------------- */
+function openSlotSheet(i) {
   const cur = MENU_ITEM[state.settings.quick[i]];
-  const head = `<div class="sheet-head"><p class="sheet-title">${i + 1}번 퀵 슬롯 선택</p><span class="sheet-cur">현재 : ${
-    cur ? `${cur.groupLabel}-${esc(cur.label)}` : '없음'
-  }</span></div>`;
+  const head = `<div class="sheet-head"><p class="sheet-title">${i + 1}번 퀵 슬롯 선택</p><span class="sheet-cur">현재 : ${cur ? esc(cur.label) : '없음'}</span></div>`;
   const opt = (sel, act, v, label) =>
     `<button class="opt${sel ? ' sel' : ''}" data-sheet-act="${act}" data-v="${v}"><span class="lbl">${esc(label)}</span><span class="chev">${icon.chevronRight}</span></button>`;
-  if (!group) {
-    return openSheet(
-      `${head}<div class="sheet-list slot-list">${MENU_GROUPS.map((g) => opt(cur?.group === g.key, 'group', g.key, g.label)).join('')}</div>`,
-      { group: (t) => openSlotSheet(i, t.dataset.v) },
-    );
-  }
-  const g = MENU_GROUPS.find((x) => x.key === group);
-  openSheet(`${head}<div class="sheet-list slot-list">${g.items.map((m) => opt(cur?.key === m.key, 'pick', m.key, m.label)).join('')}</div>`, {
+  openSheet(`${head}<div class="sheet-list slot-list">${MENUS.map((m) => opt(cur?.key === m.key, 'pick', m.key, m.label)).join('')}</div>`, {
     pick: (t) => {
       const q = state.settings.quick;
       const k = t.dataset.v;
@@ -255,12 +230,8 @@ register('navmenu', {
         <button class="nav-tile wide" data-act="media"><img src="${asset3d('multimedia')}" alt=""><span>멀티미디어<small>사진 · 동영상 · 음성기록</small></span></button>
       </div>
       <p class="set-label">전체 메뉴</p>
-      <div class="nav-list">${MENU_GROUPS.map(
-        (g) => `
-        <p class="nav-g">${g.label}</p>
-        ${g.items
-          .map((m) => `<button class="nav-item" data-act="menu" data-k="${m.key}"><i class="gdot" style="background:${g.color}"></i>${esc(m.label)}</button>`)
-          .join('')}`,
+      <div class="nav-list">${MENUS.map(
+        (m) => `<button class="nav-item" data-act="menu" data-k="${m.key}"><i class="gdot" style="background:${m.color}"></i>${esc(m.label)}</button>`,
       ).join('')}</div>
       <p class="nav-ver">앱 버전 : v${installed()}</p>
     </div>`,

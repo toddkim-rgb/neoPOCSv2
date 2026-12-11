@@ -343,9 +343,8 @@ html.night .nav-list {
   background: var(--n-card);
 }
 /* screens.css */
-html.night .nav-g {
+html.night .nav-item + .nav-item {
   border-top: 1px solid var(--n-line);
-  border-bottom: 1px solid var(--n-line);
 }
 /* screens.css */
 html.night .nav-item:active,
@@ -556,4 +555,21 @@ html.night .md-memo {
 /* screens.css */
 html.night .mv-rec {
   color: var(--n-text);
+}
+/* screens.css */
+html.night .badge.mb-twin {
+  background: #41161f;
+}
+/* screens.css */
+html.night .badge.mb-seq {
+  background: #41161f;
+}
+/* screens.css */
+html.night .mb-points,
+html.night .mb-feed {
+  background: var(--n-card);
+}
+/* screens.css */
+html.night .wcard.mbmilk.frozen {
+  background: #162b41;
 }

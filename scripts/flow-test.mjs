@@ -143,7 +143,10 @@ try {
   if (!first.startsWith('문가은')) throw new Error(`위치 sort wrong: ${first}`);
   await command('메뉴');
   if ((await hubTab()) !== 'menu') throw new Error('"메뉴" should open the menu page');
-  await tap('.menu-tile[data-act="todo"]', 'menu-todo-toast');
+  // v2.7.1 (2026-12-11 요청): 메뉴 탭은 6개 업무만 (준비 중 메뉴 없음)
+  const menuTiles = await page.$$eval('.menu-tile', (els) => els.map((e) => e.textContent.trim()).join(' / '));
+  if (menuTiles !== '투약하기 / 채혈하기 / 수혈하기 / 활력징후 / 산모아기확인 / 모유수유') throw new Error(`메뉴 탭: ${menuTiles}`);
+  if (await page.$('.menu-tile[data-act="todo"]')) throw new Error('준비 중 메뉴가 남아 있음');
   await command('긴급 업무');
   if ((await hubTab()) !== 'urgent') throw new Error('"긴급" should open 환자허브');
 
@@ -380,6 +383,10 @@ try {
   if (await page.$('.nav-item[data-k="care3"]')) throw new Error('v2.6: 통합 메뉴(투약/채혈/수혈)가 남아 있음');
   const navTasks = await page.$$eval('.nav-item[data-k="med"], .nav-item[data-k="bld"], .nav-item[data-k="trf"]', (els) => els.length);
   if (navTasks < 3) throw new Error(`햄버거메뉴에 투약하기·채혈하기·수혈하기가 따로 있어야 함: ${navTasks}`);
+  // v2.7.1: 전체 메뉴는 분류 제목 없이 6개
+  const navItems = await page.$$eval('.nav-item', (els) => els.map((e) => e.dataset.k).join(','));
+  if (navItems !== 'med,bld,trf,vital,mother,milk') throw new Error(`전체 메뉴: ${navItems}`);
+  if (await page.$('.nav-g')) throw new Error('전체 메뉴에 분류 제목이 남아 있음');
   await tap('.nav-item[data-k="bld"]', 'bld-scan');
   await expect('wscan');
   // 채혈관 before the patient → asks for the patient first
@@ -650,6 +657,9 @@ try {
   // v2.6: 투약·채혈·수혈 알림 버튼을 다시 업무마다 따로 — 수혈만 끄면 정민호만 빠짐
   if (await page.$('.tgl[data-k="care"]')) throw new Error('v2.6: 통합 알림 토글(간호수행)이 남아 있음');
   for (const k of ['med', 'bld', 'trf']) if (!(await page.$(`.tgl[data-k="${k}"]`))) throw new Error(`알림 토글 없음: ${k}`);
+  // v2.7.1: 메뉴별 알림도 분류 없이 6개
+  const alarmKeys = await page.$$eval('.set-alarms .tgl', (els) => els.map((e) => e.dataset.k).join(','));
+  if (alarmKeys !== 'med,bld,trf,vital,mother,milk' || (await page.$('.set-ghead'))) throw new Error(`메뉴별 알림: ${alarmKeys}`);
   await tap('.tgl[data-k="trf"]', 'alarm-trf-off');
   if ((await statOf()) !== '4건') throw new Error(`긴급처리업무 count after turning 수혈 off: ${await statOf()}`);
   await tap('.tgl[data-k="med"]', 'alarm-med-off');
@@ -667,9 +677,11 @@ try {
   if (await page.$('.vstep[data-k="med"]')) throw new Error('수혈 상세 알림 설정에 투약 항목이 섞여 있음');
   await tap('[data-act="hdr-back"]', 'alarm-detail-back');
   await expect('setting');
-  await tap('.set-slot[data-i="3"]', 'slot4-depth1');
-  await tap('.sheet .opt[data-v="measure"]', 'slot4-depth2');
-  await tap('.sheet .opt[data-v="body"]', 'slot4-body');
+  // v2.7.1: 퀵 슬롯은 분류 단계 없이 6개 메뉴에서 바로 선택
+  await tap('.set-slot[data-i="3"]', 'slot4-list');
+  const slotOpts = await page.$$eval('.sheet .opt', (els) => els.map((e) => e.dataset.v).join(','));
+  if (slotOpts !== 'med,bld,trf,vital,mother,milk') throw new Error(`퀵 슬롯 목록: ${slotOpts}`);
+  await tap('.sheet .opt[data-v="milk"]', 'slot4-milk');
   await sleep(300);
   await tap('[data-act="hdr-close"]', 'hub-after-setting');
   await expect('hub');
@@ -682,8 +694,8 @@ try {
   }));
   console.log('hub after settings:', hub);
   if (!hub.head.includes('5건') || !hub.chips.includes('수혈 10분경과') || hub.pids.includes('21212457')) throw new Error('alarm settings not applied to 긴급 처리 업무');
-  if (!hub.quick.endsWith('신체계측')) throw new Error('quick slot 4 not applied');
-  // v2.6 퀵메뉴 기본값: 투약하기 · 채혈하기 · 활력징후 (+ 4번째 슬롯은 방금 바꾼 신체계측)
+  if (!hub.quick.endsWith('모유수유')) throw new Error('quick slot 4 not applied');
+  // v2.6 퀵메뉴 기본값: 투약하기 · 채혈하기 · 활력징후 (+ 4번째 슬롯은 방금 바꾼 모유수유)
   if (!hub.quick.startsWith('투약하기 / 채혈하기 / 활력징후')) throw new Error(`v2.6 quick menu: ${hub.quick}`);
   // v2.6: 긴급 카드는 업무마다 한 장 (투약 · 채혈 · 수혈 · V/S)
   if (hub.tasks !== '투약 / 투약 / V/S / V/S / 수혈') throw new Error(`긴급 card 업무명: ${hub.tasks}`);
@@ -1473,13 +1485,13 @@ try {
   // ---------- 앱 버전 · 업데이트 (시연) ----------
   await tap('[data-act="open-setting"]', 'ver-setting');
   const verNow = await page.$eval('.app-row .v b', (e) => e.textContent);
-  if (verNow !== 'v2.6.0') throw new Error(`current version: ${verNow}`);
+  if (verNow !== 'v2.7.1') throw new Error(`current version: ${verNow}`);
   if (await page.$('.ver-list')) throw new Error('버전 이력 should not be on the settings screen');
   await tap('[data-act="open-versions"]', 'ver-history');
   await expect('versions');
   // 현재 버전 opened, the others folded
   const opened = await page.$$eval('.ver-card.open .ver-head b', (els) => els.map((e) => e.textContent).join(','));
-  if (opened !== 'v2.6.0') throw new Error(`버전 이력 opened cards: ${opened}`);
+  if (opened !== 'v2.7.1') throw new Error(`버전 이력 opened cards: ${opened}`);
   // v2.5.0(투약/채혈/수혈 통합)은 보관본: 변경 대신 보관된 빌드(/v2.5/)를 연다 — 여기선 열기 직전 팝업까지만 확인
   await tap('[data-act="ver-toggle"][data-v="2.5.0"]', 'ver-open-2.5.0');
   const archBtn = await page.$eval('[data-act="pick-version"][data-v="2.5.0"]', (e) => e.textContent.trim());
@@ -1501,7 +1513,7 @@ try {
   await tap('[data-act="login-id"]', 'ver-login-blocked');
   await expectDialog('필수 업데이트');
   await tap('.dlg [data-sheet-act="ok"]', 'ver-force-update');
-  await waitFor(() => document.querySelector('.scr-splash .logo-ver')?.textContent === 'v2.6.0', 'updated to v2.6.0', 10000);
+  await waitFor(() => document.querySelector('.scr-splash .logo-ver')?.textContent === 'v2.7.1', 'updated to v2.7.1', 10000);
   await sleep(700);
   if (await dialog()) throw new Error(`latest version should not ask again: ${await dialog()}`);
 
@@ -1554,6 +1566,103 @@ try {
   await tap('[data-act="night-toggle"]', 'night-off');
   if (await isNightNow()) throw new Error('야간모드 off');
   if ((await fbNow()) !== 'sound:alert') throw new Error(`by day the feedback is a sound: ${await fbNow()}`);
+  // v2.7.0 산모아기확인 · 모유수유 (2026-12-11): 메뉴 → 산모 → 신생아 (불일치 · 쌍둥이) → 완료, 신생아 → 모유 (불일치 · 만료) → 수유 기록
+  await page.goto(`${process.env.BASE || 'http://127.0.0.1:5173/'}?device&shot=hub&tab=menu`, { waitUntil: 'load' });
+  await sleep(600);
+  await tap('.menu-tile[data-go="mother"]', 'mb-menu');
+  await expect('mbscan');
+  await scanWedge('MB-20260917-0007-A');
+  await expectDialog('산모 스캔 필요');
+  await tap('.dlg [data-sheet-act="ok"]', 'mb-baby-first-ok');
+  await tap('[data-act="scan"]', 'mb-scan-mother');
+  await expect('mbtask');
+  await scanWedge('MB-20260917-0012-A');
+  await expectDialog('산모/신생아 불일치');
+  await tap('.dlg [data-sheet-act="ok"]', 'mb-report');
+  if (await page.$('[data-act="mb-done"]')) throw new Error('a mismatch must not allow 확인 완료');
+  await scanWedge('MB-20260917-0007-A');
+  await tap('[data-act="point"][data-v="퇴원"]', 'mb-point');
+  await tap('[data-act="mb-done"]', 'mb-done-partial');
+  await expectDialog('확인하지 않은 신생아');
+  await tap('.dlg [data-sheet-act="cancel"]', 'mb-partial-cancel');
+  await tap('[data-act="scan-baby"]', 'mb-baby-b');
+  if ((await page.$$('.wcard.mbbaby.ok')).length !== 2) throw new Error('both twins should be matched');
+  await tap('[data-act="mb-done"]', 'mb-done');
+  await expect('mbdone');
+  const mbRows = await page.$eval('.done-tcard', (e) => e.textContent);
+  if (!mbRows.includes('퇴원') || !mbRows.includes('김영희 아기 B')) throw new Error(`산모아기확인 summary: ${mbRows}`);
+  await tap('[data-act="ok"]', 'mb-ok');
+  await expect('mbscan');
+  await tap('[data-act="hdr-back"]', 'mb-back-hub');
+  await expect('hub');
+  await tap('.menu-tile[data-go="milk"]', 'bm-menu');
+  await expect('bmscan');
+  await scanWedge('BM-0007-01');
+  await expectDialog('신생아 스캔 필요');
+  await tap('.dlg [data-sheet-act="ok"]', 'bm-milk-first-ok');
+  await tap('[data-act="scan"]', 'bm-scan-baby');
+  await expect('bmtask');
+  await scanWedge('BM-0012-01');
+  await expectDialog('산모/모유 불일치');
+  await tap('.dlg [data-sheet-act="cancel"]', 'bm-mismatch-rescan');
+  await scanWedge('BM-0007-02');
+  await expectDialog('유효기간 만료');
+  await tap('.dlg [data-sheet-act="ok"]', 'bm-discard');
+  if (await page.$('[data-act="bm-done"]')) throw new Error('expired milk must not allow 수유 기록');
+  // 만료 · 폐기 모유 카드: 왼쪽 스와이프 → 삭제 · 취소, 삭제하면 목록에서 빠짐 (2026-12-11 요청). 쓸 수 있는 모유는 스와이프 없음
+  if (await page.$('.mswipe.mbswipe .wcard:not(.bad):not(.gone)')) throw new Error('usable milk must not swipe');
+  await swipeLeft('.mswipe.mbswipe[data-no="02"] > .wcard');
+  if (!(await page.$('.mswipe.mbswipe[data-no="02"].open'))) throw new Error('expired milk: swipe left should show 삭제 · 취소');
+  await tap('.mswipe.mbswipe[data-no="02"] [data-act="swipe-close"]', 'bm-swipe-cancel');
+  if (await page.$('.mswipe.open')) throw new Error('취소 should close the milk row');
+  await swipeLeft('.mswipe.mbswipe[data-no="02"] > .wcard');
+  await tap('.mswipe.mbswipe[data-no="02"] [data-act="bm-del"]', 'bm-swipe-del');
+  if ((await page.$$eval('.wcard.mbmilk', (els) => els.map((e) => e.textContent).join('|'))).includes('BM-0007-02')) throw new Error('deleted milk should leave the list');
+  await scanWedge('BM-0007-01');
+  // 수유 방법 · 수유량은 확인된 모유 카드 안에 있음 (2026-12-11 요청)
+  if (!(await page.$('.wcard.mbmilk.ok .mb-feed')) || (await page.$$('.mb-feed')).length !== 1) throw new Error('수유 방법 카드는 확인된 모유 카드 안에 1개');
+  await tap('.wcard.mbmilk.ok [data-act="ml"][data-d="5"]', 'bm-ml');
+  await tap('[data-act="bm-done"]', 'bm-done');
+  await expect('bmdone');
+  const bmRows = await page.$eval('.done-tcard', (e) => e.textContent);
+  if (!bmRows.includes('BM-0007-01') || !bmRows.includes('45ml')) throw new Error(`모유수유 summary: ${bmRows}`);
+  await tap('[data-act="ok"]', 'bm-ok');
+  await expect('bmscan');
+  // 숏컷/스캔: 신생아 팔찌 → 업무 선택 → 모유수유 · 산모 팔찌 → 산모아기확인
+  await tap('[data-act="hdr-back"]', 'bm-back-hub');
+  await scanWedge('MB-20260917-0007-B');
+  await expectDialog('업무 선택');
+  await tap('.dlg [data-sheet-act="bm"]', 'quick-bm');
+  await expect('bmtask');
+  await tap('[data-act="hdr-back"]', 'quick-bm-back');
+  await tap('.dlg [data-sheet-act="ok"]', 'quick-bm-back-ok');
+  await expect('qscan');
+  await scanWedge('P31207012');
+  await expect('mbtask');
+  await scanWedge('MB-20260917-0012-A');
+  await tap('[data-act="mb-done"]', 'quick-mb-done');
+  await tap('[data-act="ok"]', 'quick-mb-ok');
+  await expect('qscan');
+  // 환자허브 MY환자의 모유수유 유형 (김영희 · 이희정): 이희정 → 모유수유 → 냉동 모유 해동 시작 → 수유 기록 → 환자허브
+  await tap('[data-act="hdr-back"]', 'quick-back-hub');
+  await command('내 환자');
+  const moms = await page.$$eval('.myrow[data-act="my-mother"] .myrow-name', (els) => els.map((e) => e.textContent).join(' / '));
+  if (moms !== '김영희(31207007) / 이희정(31207021)') throw new Error(`MY환자 모유수유 산모: ${moms}`);
+  await tap('.myrow[data-mid="31207021"]', 'my-lhj');
+  await tap('[data-sheet-act="bm"]', 'my-lhj-milk');
+  await expect('bmscan');
+  await tap('[data-act="scan"]', 'lhj-baby');
+  await expect('bmtask');
+  if (!(await page.$eval('.mb-feedline', (e) => e.textContent)).includes('튜브수유 20ml')) throw new Error('이희정 아기 수유 오더');
+  await scanWedge('BM-0021-01');
+  await expectDialog('해동 전 모유');
+  await tap('.dlg [data-sheet-act="ok"]', 'lhj-thaw');
+  await scanWedge('BM-0021-01');
+  await tap('[data-act="bm-done"]', 'lhj-done');
+  const lhjRows = await page.$eval('.done-tcard', (e) => e.textContent);
+  if (!lhjRows.includes('튜브수유 · 20ml')) throw new Error(`이희정 수유 summary: ${lhjRows}`);
+  await tap('[data-act="ok"]', 'lhj-ok');
+  await expect('hub');
   console.log('\nRESULT: OK', errors.length ? `(page errors: ${errors.join(' | ')})` : '(no page errors)');
 } catch (e) {
   console.log('\nRESULT: FAIL', e.message, errors.length ? `page errors: ${errors.join(' | ')}` : '');
